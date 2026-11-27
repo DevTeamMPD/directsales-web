@@ -32,6 +32,7 @@ export function RfmSettingsPage() {
   const [sel, setSel] = useState<string>(rfmConfig[0]?.key ?? '');
   const [templates, setTemplates] = useState<Template[] | null>(live ? null : (outreachDemo?.templates ?? []));
   const [nowRows, setNowRows] = useState<RfmPreviewRow[] | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<{ rows: RfmPreviewRow[]; forDraft: string } | null>(null);
 
   // บันทึกแล้ว (state.rfmConfig เปลี่ยน) = เริ่มจากค่าใหม่ ล้างผลก่อนบันทึก และนับ "ลูกค้าตอนนี้" ใหม่
@@ -67,6 +68,8 @@ export function RfmSettingsPage() {
 
   const errors = useMemo(() => rfmConfigErrors(draft, templates), [draft, templates]);
   const hasErr = Object.keys(errors).length > 0;
+  // ช่วง F/R ผิด = ผังแผนที่สร้างไม่ได้ (ข้อความ/template ผิดไม่กระทบผัง)
+  const rangeErr = Object.values(errors).some((m) => m.startsWith('F ') || m.startsWith('R '));
   const changed = useMemo(() => rfmChangedKeys(draft, rfmConfig), [draft, rfmConfig]);
   const dirty = changed.length > 0;
   useLeaveGuard(dirty);
@@ -80,7 +83,7 @@ export function RfmSettingsPage() {
     for (const r of nowRows ?? []) m[r.segment] = Number(r.n_now);
     return m;
   }, [nowRows]);
-  const grid = useMemo(() => (hasErr ? null : rfmGrid(draft)), [draft, hasErr]);
+  const grid = useMemo(() => (rangeErr ? null : rfmGrid(draft)), [draft, rangeErr]);
   const afterCount = useMemo(() => (view ? Object.fromEntries(view.map((r) => [r.key, r.after])) : null), [view]);
   const cur = draft.find((s) => s.key === sel) ?? null;
 
@@ -102,11 +105,15 @@ export function RfmSettingsPage() {
       return;
     }
     void once('rfm-preview', async () => {
+      setPreviewing(true);
       try {
         const rows = await previewRfmConfig(rfmConfigJson(draft));
         setPreview({ rows: rows || [], forDraft: draftKey });
+        setNowRows(rows || []); // n_now = จำนวนปัจจุบัน (โหลดครั้งแรกไม่สำเร็จก็กู้ได้)
       } catch (e) {
         toastError(e);
+      } finally {
+        setPreviewing(false);
       }
     });
   }
@@ -131,7 +138,7 @@ export function RfmSettingsPage() {
               <tr>
                 <th>ลำดับ</th><th>กลุ่ม</th>
                 {BOUNDS.map(([, label]) => <th key={label}>{label}</th>)}
-                <th className="num">ลูกค้าตอนนี้</th><th />
+                <th className="num">ลูกค้าตอนนี้</th><th aria-label="แนวทาง" />
               </tr>
             </thead>
             <tbody>
@@ -192,11 +199,12 @@ export function RfmSettingsPage() {
           </section>
         ) : null}
 
-        <section className="card rfm-card" id="rfm-preview" aria-live="polite">
+        <section className="card rfm-card" id="rfm-preview">
           <div className="rfm-head">
             <h2>ผลก่อนบันทึก</h2>
             <span className="sub">ลูกค้าทั้งทีม ทุกแบรนด์ ที่มีกลุ่ม</span>
           </div>
+          <div aria-live="polite">
           {!view ? (
             <div className="sub">แก้เกณฑ์แล้วกด &quot;ดูผลก่อนบันทึก&quot; เพื่อดูว่าลูกค้าแต่ละกลุ่มจะเปลี่ยนเท่าไร</div>
           ) : (
@@ -219,6 +227,7 @@ export function RfmSettingsPage() {
               </div>
             </>
           )}
+          </div>
           {grid ? (
             <>
               <div className="sub">แผนที่ตามเกณฑ์ที่แก้ (แตะกลุ่มเพื่อแก้แนวทาง)</div>
@@ -229,11 +238,11 @@ export function RfmSettingsPage() {
       </div>
 
       <div className="rfm-save-bar">
-        <span className="sub" id="rfm-dirty">{dirty ? `แก้แล้ว ${changed.length} กลุ่ม ยังไม่บันทึก` : 'ยังไม่มีการแก้'}</span>
+        <span className="sub" id="rfm-dirty" role="status">{dirty ? `แก้แล้ว ${changed.length} กลุ่ม ยังไม่บันทึก` : 'ยังไม่มีการแก้'}</span>
         <button className="btn" id="rfm-reset" disabled={!dirty} onClick={() => { setDraft(rfmConfig.map((s) => ({ ...s }))); setPreview(null); }}>
           ยกเลิกการแก้
         </button>
-        <button className="btn" id="rfm-preview-btn" disabled={hasErr} onClick={onPreview}>ดูผลก่อนบันทึก</button>
+        <button className="btn" id="rfm-preview-btn" disabled={hasErr || previewing} onClick={onPreview}>{previewing ? 'กำลังคำนวณ…' : 'ดูผลก่อนบันทึก'}</button>
         <button
           className="btn primary" id="rfm-save" disabled={!dirty || hasErr}
           onClick={() => openModal(<RfmSaveModal draft={draft} changed={changed} moving={moving} />, 'sm')}
@@ -248,6 +257,7 @@ export function RfmSettingsPage() {
 function RuleRow({ s, on, err, now, changed, onBound, onPick }: {
   s: RfmSeg; on: boolean; err: string; now: number | null; changed: boolean; onBound: (b: Bound, v: number | null) => void; onPick: () => void;
 }) {
+  const rangeErr = err.startsWith('F ') || err.startsWith('R ');
   return (
     <>
       <tr data-seg={s.key} className={`${on ? 'on' : ''}${changed ? ' changed' : ''}`}>
@@ -260,16 +270,16 @@ function RuleRow({ s, on, err, now, changed, onBound, onPick }: {
             <td key={b}>
               <input
                 className="input" type="number" inputMode="numeric" min={b === 'fMin' ? 1 : 0} step={1} data-k={b}
-                aria-label={`${s.key} ${label}`} aria-invalid={!!err} placeholder={b === 'fMax' || b === 'rMax' ? 'ไม่จำกัด' : ''}
-                value={boundText(s[b])} onChange={(e) => onBound(b, parseBound(e.target.value))}
+                aria-label={`${s.key} ${label}`} aria-invalid={rangeErr} aria-describedby={rangeErr ? `rfm-err-${rfmSlug(s.key)}` : undefined} placeholder={b === 'fMax' || b === 'rMax' ? 'ไม่จำกัด' : ''}
+                value={boundText(s[b])} onChange={(e) => onBound(b, e.target.validity.badInput ? Number.NaN : parseBound(e.target.value))}
               />
             </td>
           ))
         )}
         <td className="num">{now === null ? '…' : num(now)}</td>
-        <td><button type="button" className="btn sm" data-guide aria-pressed={on} onClick={onPick}>แนวทาง</button></td>
+        <td><button type="button" className="btn sm" data-guide aria-label={`แนวทางของกลุ่ม ${s.key}`} aria-pressed={on} onClick={onPick}>แนวทาง</button></td>
       </tr>
-      {err ? <tr className="rfm-err-row"><td colSpan={8} className="rfm-err" data-err={s.key}>{s.key}: {err}</td></tr> : null}
+      {err ? <tr className="rfm-err-row"><td colSpan={8} className="rfm-err" id={`rfm-err-${rfmSlug(s.key)}`} data-err={s.key}>{s.key}: {err}</td></tr> : null}
     </>
   );
 }

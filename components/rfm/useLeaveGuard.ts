@@ -19,7 +19,8 @@ export function useLeaveGuard(dirty: boolean, text: string = LEAVE_TEXT): void {
     const onClick = (e: MouseEvent) => {
       const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
       const href = a?.getAttribute('href') ?? '';
-      if (!a || href.startsWith('#') || a.getAttribute('target') === '_blank') return;
+      if (!a || href.startsWith('#') || a.getAttribute('target') === '_blank' || a.hasAttribute('download')) return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       if (!window.confirm(text)) {
         e.preventDefault();
         e.stopPropagation();

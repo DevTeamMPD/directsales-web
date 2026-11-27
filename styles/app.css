@@ -434,6 +434,7 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
 .rfm-rules tr.on > td { background: var(--accent-soft); }
 .rfm-rules tr.changed > td:nth-child(2) { font-weight: 600; }
 .rfm-rules .input[aria-invalid="true"] { border-color: var(--bad); }
+.rfm-rules td.rfm-err { white-space: normal; }
 .rfm-err { color: var(--bad); font-size: 13px; padding-top: 0; }
 .rfm-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
 .rfm-tpl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
