@@ -1,5 +1,6 @@
 begin;
 -- RFM settings (20261127100000): dsales_rfm_config_parse (internal), dsales_rfm_config_preview, dsales_rfm_config_save. Rolled back.
+-- Do not run near the cron times 07:05 / 12:05 / 16:05 Bangkok (save takes the refresh lock -> rfm_busy).
 -- Not tested here: rfm_busy (advisory locks are re-entrant inside one session, so the test cannot hold the refresh lock against itself).
 create temp table _r (k text, v text) on commit drop;
 create temp table _p (segment text, n_after bigint) on commit drop;
@@ -19,7 +20,7 @@ $f$;
 do $$
 declare
   v_admin uuid; v_sales uuid; v_tpl_b uuid; v_tpl_h uuid; cfg jsonb; c2 jsonb; c3 jsonb; res jsonb; v_ok boolean; v_bad bigint;
-  v_sum_now bigint; v_sum_after bigint; v_md5 text; t0 timestamptz; v_moved int; v_txt text;
+  v_sum_now bigint; v_sum_after bigint; v_exp_all bigint; v_exp_team bigint; v_md5 text; t0 timestamptz; v_moved int; v_txt text;
 begin
   select user_id into v_admin from dsales.dsales_members where role = 'admin' and active order by created_at limit 1;
   select id into v_sales from auth.users where id not in (select user_id from dsales.dsales_members) limit 1;
@@ -27,6 +28,14 @@ begin
   insert into dsales.dsales_templates (brand, name, body, created_by) values ('bebeplay', 'ทดสอบ RFM', 'สวัสดี {ชื่อ}', v_admin) returning id into v_tpl_b;
   insert into dsales.dsales_templates (brand, name, body, created_by) values ('hosttail', 'ทดสอบ RFM', 'สวัสดี {ชื่อ}', v_admin) returning id into v_tpl_h;
   select md5(string_agg(s::text, '|' order by s.key)) into v_md5 from dsales.dsales_rfm_segments s;
+  -- customers the Warm 31-45 / Cold 46-90 change must move: one order, 46-60 days dormant, in Warm today
+  select count(*) into v_exp_all from dsales.dsales_customer_base b
+  where b.order_count = 1 and greatest(b.dormant_days, 0) between 46 and 60 and b.rfm = 'Warm';
+  select count(*) into v_exp_team from dsales.dsales_customer_base b
+  where b.order_count = 1 and greatest(b.dormant_days, 0) between 46 and 60 and b.rfm = 'Warm'
+    and not exists (select 1 from dsales.dsales_excluded_customers() x where x.phone = b.phone_normalized);
+  assert v_exp_team > 0, 'no Warm customers 46-60 days dormant in the team: the move cannot be proven on this data';
+  insert into _r values ('exp_all', v_exp_all::text);
 
   -- (a) sales: forbidden · parse is internal
   set local role authenticated;
@@ -59,8 +68,8 @@ begin
   c2 := pg_temp.rfm_set(pg_temp.rfm_set(cfg, 'Warm', '{"r_max": 45}'), 'Cold', '{"r_min": 46}');
   select sum(n_now), sum(n_after) into v_sum_now, v_sum_after from dsales.dsales_rfm_config_preview(c2);
   assert v_sum_now = v_sum_after, format('preview keeps the total (%s vs %s)', v_sum_now, v_sum_after);
-  assert (select n_after <= n_now from dsales.dsales_rfm_config_preview(c2) where segment = 'Warm'), 'Warm shrinks';
-  assert (select n_after >= n_now from dsales.dsales_rfm_config_preview(c2) where segment = 'Cold'), 'Cold grows';
+  assert (select n_now - n_after from dsales.dsales_rfm_config_preview(c2) where segment = 'Warm') = v_exp_team, 'Warm shrinks by exactly the expected customers';
+  assert (select n_after - n_now from dsales.dsales_rfm_config_preview(c2) where segment = 'Cold') = v_exp_team, 'Cold grows by exactly the expected customers';
   insert into _p select p.segment, p.n_after from dsales.dsales_rfm_config_preview(c2) p;
   reset role;
   assert (select md5(string_agg(s::text, '|' order by s.key)) from dsales.dsales_rfm_segments s) = v_md5, 'preview writes nothing';
@@ -71,7 +80,7 @@ begin
   res := dsales.dsales_rfm_config_save(c2);
   insert into _r values ('save_ms', round(extract(epoch from clock_timestamp() - t0) * 1000)::text);
   v_moved := (res ->> 'moved')::int;
-  assert v_moved >= 0, format('moved must be a count, got %s', res -> 'moved');
+  assert v_moved = v_exp_all, format('moved must equal the expected %s customers, got %s', v_exp_all, v_moved);
   assert jsonb_array_length(res -> 'config') = 10, 'save returns the whole config';
   assert (select (e ->> 'r_max')::int from jsonb_array_elements(res -> 'config') e where e ->> 'key' = 'Warm') = 45, 'saved Warm r_max';
   assert (select (e ->> 'r_min')::int from jsonb_array_elements(res -> 'config') e where e ->> 'key' = 'Cold') = 46, 'saved Cold r_min';
@@ -102,6 +111,17 @@ begin
   v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"r_min": -1}'));      assert v_txt = 'invalid_rfm_config: range', 'r_min -1: ' || v_txt;
   v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Promising', '{"f_max": 1}'));  assert v_txt = 'invalid_rfm_config: range', 'f_max < f_min: ' || v_txt;
   v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"r_max": 10}'));      assert v_txt = 'invalid_rfm_config: range', 'r_max < r_min: ' || v_txt;
+  v_txt := pg_temp.rfm_try(cfg - 9 || '[1]'::jsonb);                           assert v_txt = 'invalid_rfm_config: type', 'element 1: ' || v_txt;
+  v_txt := pg_temp.rfm_try(cfg - 9 || '[null]'::jsonb);                        assert v_txt = 'invalid_rfm_config: type', 'element null: ' || v_txt;
+  -- "key": null is present (fields ok) but not a string -> type
+  v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"key": null}'));      assert v_txt = 'invalid_rfm_config: type', 'key null: ' || v_txt;
+  v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"f_min": 99999999999}')); assert v_txt = 'invalid_rfm_config: type', 'f_min too big: ' || v_txt;
+  v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"f_min": "7"}'));     assert v_txt = 'invalid_rfm_config: type', 'f_min "7": ' || v_txt;
+  v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"no_outreach": "yes"}')); assert v_txt = 'invalid_rfm_config: type', 'no_outreach text: ' || v_txt;
+  v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"tone": {"a": 1}}')); assert v_txt = 'invalid_rfm_config: type', 'tone object: ' || v_txt;
+  -- full replace: a group without "tone" is rejected (the element is rebuilt directly, rfm_set would merge)
+  v_txt := pg_temp.rfm_try((select jsonb_agg(case when e ->> 'key' = 'Warm' then e - 'tone' else e end order by (e ->> 'sort')::int)
+                            from jsonb_array_elements(cfg) e));                  assert v_txt = 'invalid_rfm_config: fields', 'missing tone: ' || v_txt;
   v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"f_min": 1.5}'));     assert v_txt = 'invalid_rfm_config: type', 'f_min 1.5: ' || v_txt;
   v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"f_min": "x"}'));     assert v_txt = 'invalid_rfm_config: type', 'f_min text: ' || v_txt;
   v_txt := pg_temp.rfm_try(pg_temp.rfm_set(cfg, 'Warm', '{"template_bebeplay": "not-a-uuid"}')); assert v_txt = 'invalid_rfm_config: type', 'bad uuid: ' || v_txt;
@@ -117,6 +137,17 @@ begin
   v_ok := false;
   begin perform dsales.dsales_rfm_config_save(cfg - 9); exception when others then v_ok := sqlerrm = 'invalid_rfm_config: keys'; end;
   assert v_ok, 'save checks the input too';
+  -- anon may call neither
+  reset role;
+  set local role anon;
+  v_ok := false;
+  begin perform dsales.dsales_rfm_config_preview(cfg); exception when insufficient_privilege then v_ok := true; end;
+  assert v_ok, 'preview: anon -> insufficient_privilege';
+  v_ok := false;
+  begin perform dsales.dsales_rfm_config_save(cfg); exception when insufficient_privilege then v_ok := true; end;
+  assert v_ok, 'save: anon -> insufficient_privilege';
+  reset role;
+  set local role authenticated;
 
   -- (e) action context: texts trimmed, templates and no_outreach stored, Lost ranges stay empty
   c3 := pg_temp.rfm_set(pg_temp.rfm_set(cfg, 'Warm', jsonb_build_object('tone', '  ทักเร็ว  ', 'template_bebeplay', v_tpl_b, 'template_hosttail', v_tpl_h)),
