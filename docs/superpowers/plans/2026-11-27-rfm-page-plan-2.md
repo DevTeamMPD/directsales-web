@@ -19,6 +19,8 @@
 - `dsales_rfm_config_save` returns `{ config, moved }` so the toast can say how many customers changed group.
 - The SQL test is `33_rfm_config_save.sql`; Plan 3's no_outreach test becomes `34_rfm_no_outreach.sql` (the spec said 33 — Task 9 updates the spec).
 
+**Task 2 note (2026-11-27):** after the SQL review the committed migration/test got stricter input checks (JSON types, all fields required → `invalid_rfm_config: fields`, trimming of tabs/newlines, explicit parse in preview) and exact Warm→Cold assertions. The committed files are the source of truth; the SQL blocks in Tasks 1–2 below are the first version.
+
 **Read first:** repo `CLAUDE.md` (sections "Supabase", "Migration และ SQL test", "Coding Conventions", "โหมด fixture"). Production database is shared: never touch other schemas, and **ask the user before `apply_migration`, before `git push`, and before merging**.
 
 **Working directory:** `C:\Claude Ai\Directsale\directsales-web-rfm`, branch `feat/rfm-settings` (already created from `origin/main` at 7b4c647, no upstream; `node_modules` is a junction). Commits: English conventional message, blank line, then `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Dev server for this worktree: launch config `directsale-rfm-fixtures` (port 3260, fixture mode).
@@ -548,6 +550,7 @@ describe('rfmConfigErrors (same checks as dsales_rfm_config_parse)', () => {
     expect(rfmConfigErrors(set(cfg(), 'Hot', { tone: 'ก'.repeat(RFM_TONE_MAX + 1) }), TPL)).toEqual({ Hot: 'แนวทางทักยาวเกิน 40 ตัวอักษร' });
     expect(rfmConfigErrors(set(cfg(), 'Hot', { behavior: 'ก'.repeat(RFM_TEXT_MAX + 1) }), TPL)).toEqual({ Hot: 'พฤติกรรมลูกค้ายาวเกิน 500 ตัวอักษร' });
     expect(rfmConfigErrors(set(cfg(), 'Hot', { action: 'ก'.repeat(RFM_TEXT_MAX + 1) }), TPL)).toEqual({ Hot: 'แคมเปญแนะนำยาวเกิน 500 ตัวอักษร' });
+    expect(rfmConfigErrors(set(cfg(), 'Hot', { tone: '😀'.repeat(RFM_TONE_MAX) }), TPL)).toEqual({}); // นับ code point เหมือน char_length
   });
   it('checks the template brand when the template list is loaded', () => {
     expect(rfmConfigErrors(set(cfg(), 'Hot', { templateBebeplay: 'tb', templateHosttail: 'th' }), TPL)).toEqual({});
@@ -635,6 +638,9 @@ export const parseBound = (text: string): number | null => (text.trim() === '' ?
 
 const int = (n: number | null): n is number => n !== null && Number.isInteger(n);
 
+/** ความยาวแบบเดียวกับ char_length ของ Postgres หลังตัดช่องว่างหัวท้าย (นับ code point ไม่ใช่ UTF-16) */
+export const rfmTextLength = (s: string): number => Array.from(s.trim()).length;
+
 function templateError(id: string | null, brand: Brand, brandOf: ReadonlyMap<string, Brand> | null): string {
   if (!id || !brandOf || brandOf.get(id) === brand) return '';
   return `template ของ ${BRAND[brand]} ต้องเป็น template ของแบรนด์ ${BRAND[brand]}`;
@@ -647,9 +653,9 @@ function segError(s: RfmSeg, brandOf: ReadonlyMap<string, Brand> | null): string
     if (!int(s.rMin) || s.rMin < 0) return 'R ตั้งแต่ ต้องเป็นจำนวนเต็มตั้งแต่ 0';
     if (s.rMax !== null && (!Number.isInteger(s.rMax) || s.rMax < s.rMin)) return 'R ถึง ต้องว่าง หรือไม่น้อยกว่า R ตั้งแต่';
   }
-  if (s.tone.trim().length > RFM_TONE_MAX) return `แนวทางทักยาวเกิน ${RFM_TONE_MAX} ตัวอักษร`;
-  if (s.behavior.trim().length > RFM_TEXT_MAX) return `พฤติกรรมลูกค้ายาวเกิน ${RFM_TEXT_MAX} ตัวอักษร`;
-  if (s.action.trim().length > RFM_TEXT_MAX) return `แคมเปญแนะนำยาวเกิน ${RFM_TEXT_MAX} ตัวอักษร`;
+  if (rfmTextLength(s.tone) > RFM_TONE_MAX) return `แนวทางทักยาวเกิน ${RFM_TONE_MAX} ตัวอักษร`;
+  if (rfmTextLength(s.behavior) > RFM_TEXT_MAX) return `พฤติกรรมลูกค้ายาวเกิน ${RFM_TEXT_MAX} ตัวอักษร`;
+  if (rfmTextLength(s.action) > RFM_TEXT_MAX) return `แคมเปญแนะนำยาวเกิน ${RFM_TEXT_MAX} ตัวอักษร`;
   return templateError(s.templateBebeplay, 'bebeplay', brandOf) || templateError(s.templateHosttail, 'hosttail', brandOf);
 }
 
@@ -969,7 +975,7 @@ import type { RfmPreviewRow, Template } from '@/lib/api/types';
 import { rfmRuleText, rfmSlug, type RfmSeg } from '@/lib/domain/rfm';
 import { rfmGrid } from '@/lib/domain/rfmGrid';
 import {
-  RFM_TEXT_MAX, RFM_TONE_MAX, demoRfmPoints, parseBound, rfmChangedKeys, rfmConfigErrors, rfmPreviewLocal, rfmPreviewView,
+  RFM_TEXT_MAX, RFM_TONE_MAX, demoRfmPoints, parseBound, rfmChangedKeys, rfmConfigErrors, rfmPreviewLocal, rfmPreviewView, rfmTextLength,
 } from '@/lib/domain/rfmSettings';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 import { RfmMap } from './RfmMap';
@@ -1116,17 +1122,17 @@ export function RfmSettingsPage() {
             <div className="field">
               <label htmlFor="rfm-tone">แนวทางทัก (สั้น ๆ)</label>
               <input className="input" id="rfm-tone" value={cur.tone} onChange={(e) => patch(cur.key, { tone: e.target.value })} />
-              <span className="help num">{cur.tone.trim().length}/{RFM_TONE_MAX}</span>
+              <span className="help num">{rfmTextLength(cur.tone)}/{RFM_TONE_MAX}</span>
             </div>
             <div className="field">
               <label htmlFor="rfm-behavior">พฤติกรรมลูกค้า</label>
               <textarea className="textarea" id="rfm-behavior" value={cur.behavior} onChange={(e) => patch(cur.key, { behavior: e.target.value })} />
-              <span className="help num">{cur.behavior.trim().length}/{RFM_TEXT_MAX}</span>
+              <span className="help num">{rfmTextLength(cur.behavior)}/{RFM_TEXT_MAX}</span>
             </div>
             <div className="field">
               <label htmlFor="rfm-action-text">แคมเปญแนะนำ</label>
               <textarea className="textarea" id="rfm-action-text" value={cur.action} onChange={(e) => patch(cur.key, { action: e.target.value })} />
-              <span className="help num">{cur.action.trim().length}/{RFM_TEXT_MAX}</span>
+              <span className="help num">{rfmTextLength(cur.action)}/{RFM_TEXT_MAX}</span>
             </div>
             <div className="rfm-tpl-row">
               {(['bebeplay', 'hosttail'] as const).map((brand) => {
