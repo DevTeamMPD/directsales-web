@@ -175,7 +175,7 @@ export const dormantText = (days: number | null): string => (days == null ? '—
 export const keepTotal = (rowsTotal: number, rowCount: number, page: number, prev: number | null): number | null =>
   rowCount ? rowsTotal : page === 0 ? 0 : prev;
 
-const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from.slice(0, 10) + 'T00:00:00Z')) / 864e5);
+export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from.slice(0, 10) + 'T00:00:00Z')) / 864e5);
 
 /** โหมด fixture ของ /mine, /pool: ของฉัน = มีลีดเบอร์นี้ที่ฉันดูแล, ถังกลาง = ไม่มีใครดูแล — กรอง/เรียงตาม p_filters (ค่าเริ่ม = ยอดซื้อมากสุด) */
 export function demoBase(
