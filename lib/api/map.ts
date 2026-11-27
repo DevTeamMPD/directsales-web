@@ -152,8 +152,8 @@ export function mapRfmConfig(rows: ReadonlyArray<RfmSegJson> | null | undefined)
 /** RfmSeg → รูปแบบเดียวกับ dsales_rfm_config_get (ข้อมูลที่ส่งให้ dsales_rfm_config_preview / _save) */
 export function rfmConfigJson(config: ReadonlyArray<RfmSeg>): RfmSegJson[] {
   return config.map((s) => ({
-    key: s.key, sort: s.sort, f_min: s.fMin, f_max: s.fMax, r_min: s.rMin, r_max: s.rMax, fallback: s.fallback,
+    key: s.key, sort: s.sort, f_min: s.fallback ? null : s.fMin, f_max: s.fallback ? null : s.fMax, r_min: s.fallback ? null : s.rMin, r_max: s.fallback ? null : s.rMax, fallback: s.fallback,
     tone: s.tone, behavior: s.behavior, action: s.action,
-    template_bebeplay: s.templateBebeplay, template_hosttail: s.templateHosttail, no_outreach: s.noOutreach,
+    template_bebeplay: s.templateBebeplay || null, template_hosttail: s.templateHosttail || null, no_outreach: s.noOutreach,
   }));
 }

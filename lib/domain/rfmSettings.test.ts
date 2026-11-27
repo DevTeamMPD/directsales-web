@@ -31,6 +31,11 @@ describe('rfmConfigErrors (same checks as dsales_rfm_config_parse)', () => {
     expect(rfmConfigErrors(set(cfg(), 'Promising', { fMax: 1 }), TPL)).toEqual({ Promising: 'F ถึง ต้องว่าง หรือไม่น้อยกว่า F ตั้งแต่' });
     expect(rfmConfigErrors(set(cfg(), 'Warm', { rMin: -1 }), TPL)).toEqual({ Warm: 'R ตั้งแต่ ต้องเป็นจำนวนเต็มตั้งแต่ 0' });
     expect(rfmConfigErrors(set(cfg(), 'Warm', { rMax: 10 }), TPL)).toEqual({ Warm: 'R ถึง ต้องว่าง หรือไม่น้อยกว่า R ตั้งแต่' });
+    expect(rfmConfigErrors(set(cfg(), 'Promising', { fMax: Number.NaN }), TPL)).toEqual({ Promising: 'F ถึง ต้องว่าง หรือไม่น้อยกว่า F ตั้งแต่' });
+    expect(rfmConfigErrors(set(cfg(), 'Warm', { rMax: 3e9 }), TPL)).toEqual({ Warm: 'R ถึง ต้องว่าง หรือไม่น้อยกว่า R ตั้งแต่' });
+    expect(rfmConfigErrors(set(cfg(), 'Promising', { fMax: 3e9 }), TPL)).toEqual({ Promising: 'F ถึง ต้องว่าง หรือไม่น้อยกว่า F ตั้งแต่' });
+    expect(rfmConfigErrors(set(cfg(), 'Warm', { fMin: 3e9 }), TPL)).toEqual({ Warm: 'F ตั้งแต่ ต้องเป็นจำนวนเต็มตั้งแต่ 1' });
+    expect(rfmConfigErrors(set(cfg(), 'Warm', { rMin: 3e9 }), TPL)).toEqual({ Warm: 'R ตั้งแต่ ต้องเป็นจำนวนเต็มตั้งแต่ 0' });
     expect(rfmConfigErrors(set(cfg(), 'Warm', { rMax: Number.NaN }), TPL)).toEqual({ Warm: 'R ถึง ต้องว่าง หรือไม่น้อยกว่า R ตั้งแต่' });
     expect(rfmConfigErrors(set(cfg(), 'Lost', { fMin: 0 }), TPL)).toEqual({});
   });
@@ -39,6 +44,8 @@ describe('rfmConfigErrors (same checks as dsales_rfm_config_parse)', () => {
     expect(rfmConfigErrors(set(cfg(), 'Hot', { tone: 'ก'.repeat(RFM_TONE_MAX + 1) }), TPL)).toEqual({ Hot: 'แนวทางทักยาวเกิน 40 ตัวอักษร' });
     expect(rfmConfigErrors(set(cfg(), 'Hot', { behavior: 'ก'.repeat(RFM_TEXT_MAX + 1) }), TPL)).toEqual({ Hot: 'พฤติกรรมลูกค้ายาวเกิน 500 ตัวอักษร' });
     expect(rfmConfigErrors(set(cfg(), 'Hot', { action: 'ก'.repeat(RFM_TEXT_MAX + 1) }), TPL)).toEqual({ Hot: 'แคมเปญแนะนำยาวเกิน 500 ตัวอักษร' });
+    expect(rfmConfigErrors(set(cfg(), 'Hot', { tone: 'ก'.repeat(RFM_TONE_MAX) + String.fromCharCode(9, 10) }), TPL)).toEqual({});
+    expect(rfmConfigErrors(set(cfg(), 'Hot', { tone: 'ก'.repeat(RFM_TONE_MAX) + String.fromCharCode(0xa0) }), TPL)).toEqual({ Hot: 'แนวทางทักยาวเกิน 40 ตัวอักษร' });
     expect(rfmConfigErrors(set(cfg(), 'Hot', { tone: '😀'.repeat(RFM_TONE_MAX) }), TPL)).toEqual({}); // นับ code point เหมือน char_length
   });
   it('checks the template brand when the template list is loaded', () => {
@@ -46,6 +53,7 @@ describe('rfmConfigErrors (same checks as dsales_rfm_config_parse)', () => {
     expect(rfmConfigErrors(set(cfg(), 'Hot', { templateBebeplay: 'th' }), TPL)).toEqual({ Hot: 'template ของ Bebeplay ต้องเป็น template ของแบรนด์ Bebeplay' });
     expect(rfmConfigErrors(set(cfg(), 'Hot', { templateHosttail: 'tb' }), TPL)).toEqual({ Hot: 'template ของ Hosttail ต้องเป็น template ของแบรนด์ Hosttail' });
     expect(rfmConfigErrors(set(cfg(), 'Hot', { templateBebeplay: 'th' }), null)).toEqual({});
+    expect(rfmConfigErrors(set(cfg(), 'Hot', { templateBebeplay: 'zz' }), TPL)).toEqual({ Hot: 'template ของ Bebeplay ต้องเป็น template ของแบรนด์ Bebeplay' });
   });
 });
 
@@ -54,7 +62,8 @@ describe('rfmChangedKeys', () => {
     expect(rfmChangedKeys(cfg(), DEFAULT_RFM_CONFIG)).toEqual([]);
     const d = set(set(cfg(), 'Cold', { rMin: 46 }), 'Warm', { rMax: 45, noOutreach: true });
     expect(rfmChangedKeys(d, DEFAULT_RFM_CONFIG)).toEqual(['Warm', 'Cold']);
-    expect(rfmChangedKeys(set(cfg(), 'Hot', { tone: 'ต้อนรับ ' }), DEFAULT_RFM_CONFIG)).toEqual(['Hot']);
+    expect(rfmChangedKeys(set(cfg(), 'Hot', { tone: 'ต้อนรับ ' + String.fromCharCode(9) }), DEFAULT_RFM_CONFIG)).toEqual([]);
+    expect(rfmChangedKeys(set(cfg(), 'Hot', { tone: 'ต้อนรับมาก' }), DEFAULT_RFM_CONFIG)).toEqual(['Hot']);
     expect(rfmChangedKeys(set(cfg(), 'Hot', { fMax: Number.NaN }), DEFAULT_RFM_CONFIG)).toEqual(['Hot']);
   });
 });

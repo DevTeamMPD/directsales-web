@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReps, mapCampaign, mapChannel, mapChatRoom, mapLead, mapPoolRow, mapPurchase, mapRfmConfig, metaInboxUrl, rfmConfigJson, normProvider, rowsTotal, upsertLead } from './map';
+import { buildReps, mapCampaign, mapChannel, mapChatRoom, mapLead, mapPoolRow, mapPurchase, mapRfmConfig, metaInboxUrl, normProvider, rfmConfigJson, rowsTotal, upsertLead } from './map';
 import { DEFAULT_RFM_CONFIG } from '@/lib/domain/rfm';
 import { leadJson } from './test-helpers';
 import type { CampaignRow, MeRow, PoolRowJson, TeamRow } from './types';
@@ -216,5 +216,15 @@ describe('rfmConfigJson (input of dsales_rfm_config_preview / _save)', () => {
       template_bebeplay: null, template_hosttail: null, no_outreach: false,
     });
     expect(mapRfmConfig(json)).toEqual([...DEFAULT_RFM_CONFIG]);
+  });
+  it('sends all 11 fields of every group', () => {
+    for (const j of rfmConfigJson(DEFAULT_RFM_CONFIG)) {
+      expect(Object.keys(j)).toEqual(expect.arrayContaining(['key', 'f_min', 'f_max', 'r_min', 'r_max', 'tone', 'behavior', 'action', 'template_bebeplay', 'template_hosttail', 'no_outreach']));
+    }
+  });
+  it('never sends an empty template id, and sends null ranges for the fallback group', () => {
+    const lost = DEFAULT_RFM_CONFIG.map((s) => (s.fallback ? { ...s, fMin: 1.5, templateBebeplay: '', templateHosttail: '' } : s));
+    const j = rfmConfigJson(lost).find((x) => x.key === 'Lost');
+    expect(j).toMatchObject({ f_min: null, f_max: null, r_min: null, r_max: null, template_bebeplay: null, template_hosttail: null });
   });
 });

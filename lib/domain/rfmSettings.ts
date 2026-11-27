@@ -13,10 +13,15 @@ export const RFM_TEXT_MAX = 500;
 /** ช่องตัวเลข: ว่าง = ไม่จำกัด (null) · อื่น ๆ = Number (ทศนิยม/ข้อความ = ไม่ใช่จำนวนเต็ม ให้ rfmConfigErrors จับ) */
 export const parseBound = (text: string): number | null => (text.trim() === '' ? null : Number(text.trim()));
 
-const int = (n: number | null): n is number => n !== null && Number.isInteger(n);
+/** จำนวนเต็มที่ใส่ใน int4 ของ Postgres ได้ */
+const i4 = (n: number): boolean => Number.isInteger(n) && n <= 2147483647;
+const int = (n: number | null): n is number => n !== null && i4(n);
+
+/** ตัดเฉพาะ space/tab/CR/LF หัวท้าย เหมือน btrim ของฐานข้อมูล (String.trim ตัดช่องว่าง Unicode อื่นด้วย) */
+export const rfmTrim = (s: string): string => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
 
 /** ความยาวแบบเดียวกับ char_length ของ Postgres หลังตัดช่องว่างหัวท้าย (นับ code point ไม่ใช่ UTF-16) */
-export const rfmTextLength = (s: string): number => Array.from(s.trim()).length;
+export const rfmTextLength = (s: string): number => Array.from(rfmTrim(s)).length;
 
 function templateError(id: string | null, brand: Brand, brandOf: ReadonlyMap<string, Brand> | null): string {
   if (!id || !brandOf || brandOf.get(id) === brand) return '';
@@ -26,9 +31,9 @@ function templateError(id: string | null, brand: Brand, brandOf: ReadonlyMap<str
 function segError(s: RfmSeg, brandOf: ReadonlyMap<string, Brand> | null): string {
   if (!s.fallback) {
     if (!int(s.fMin) || s.fMin < 1) return 'F ตั้งแต่ ต้องเป็นจำนวนเต็มตั้งแต่ 1';
-    if (s.fMax !== null && (!Number.isInteger(s.fMax) || s.fMax < s.fMin)) return 'F ถึง ต้องว่าง หรือไม่น้อยกว่า F ตั้งแต่';
+    if (s.fMax !== null && (!i4(s.fMax) || s.fMax < s.fMin)) return 'F ถึง ต้องว่าง หรือไม่น้อยกว่า F ตั้งแต่';
     if (!int(s.rMin) || s.rMin < 0) return 'R ตั้งแต่ ต้องเป็นจำนวนเต็มตั้งแต่ 0';
-    if (s.rMax !== null && (!Number.isInteger(s.rMax) || s.rMax < s.rMin)) return 'R ถึง ต้องว่าง หรือไม่น้อยกว่า R ตั้งแต่';
+    if (s.rMax !== null && (!i4(s.rMax) || s.rMax < s.rMin)) return 'R ถึง ต้องว่าง หรือไม่น้อยกว่า R ตั้งแต่';
   }
   if (rfmTextLength(s.tone) > RFM_TONE_MAX) return `แนวทางทักยาวเกิน ${RFM_TONE_MAX} ตัวอักษร`;
   if (rfmTextLength(s.behavior) > RFM_TEXT_MAX) return `พฤติกรรมลูกค้ายาวเกิน ${RFM_TEXT_MAX} ตัวอักษร`;
@@ -51,12 +56,14 @@ export function rfmConfigErrors(
 
 const FIELDS = ['fMin', 'fMax', 'rMin', 'rMax', 'tone', 'behavior', 'action', 'templateBebeplay', 'templateHosttail', 'noOutreach'] as const;
 
-/** กลุ่มที่แก้ (ช่องที่แก้ได้ต่างจากที่บันทึกไว้) เรียงตามลำดับกติกาของ draft */
+const TEXT_FIELDS: ReadonlySet<string> = new Set(['tone', 'behavior', 'action']);
+
+/** กลุ่มที่แก้ (ข้อความเทียบหลังตัดช่องว่างหัวท้ายแบบฐานข้อมูล) (ช่องที่แก้ได้ต่างจากที่บันทึกไว้) เรียงตามลำดับกติกาของ draft */
 export function rfmChangedKeys(draft: ReadonlyArray<RfmSeg>, saved: ReadonlyArray<RfmSeg>): string[] {
   return draft
     .filter((d) => {
       const s = saved.find((x) => x.key === d.key);
-      return !s || FIELDS.some((f) => !Object.is(d[f], s[f]));
+      return !s || FIELDS.some((f) => !Object.is(TEXT_FIELDS.has(f) ? rfmTrim(String(d[f])) : d[f], TEXT_FIELDS.has(f) ? rfmTrim(String(s[f])) : s[f]));
     })
     .map((d) => d.key);
 }
