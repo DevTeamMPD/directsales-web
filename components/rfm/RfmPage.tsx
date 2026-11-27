@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { BasePage } from '@/components/campaigns/BasePage';
+import { TopbarActions } from '@/components/shell/TopbarActions';
 import { errorMessage } from '@/lib/api/errors';
 import { getRfmMap } from '@/lib/api/rpc';
 import type { RfmMapRow } from '@/lib/api/types';
@@ -73,6 +75,11 @@ export function RfmPage() {
 
   return (
     <>
+      {isAdmin ? (
+        <TopbarActions>
+          <Link className="btn" href="/rfm/settings" id="rfm-settings-link">ตั้งค่า RFM</Link>
+        </TopbarActions>
+      ) : null}
       <div className="toolbar" id="rfm-scope">
         {scopes.map((s) => (
           <button key={s} type="button" className={`chip ${scope === s ? 'active' : ''}`} data-scope={s} aria-pressed={scope === s} onClick={() => setSt((x) => ({ ...x, scope: s }))}>

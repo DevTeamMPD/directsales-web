@@ -58,7 +58,7 @@ const FIELDS = ['fMin', 'fMax', 'rMin', 'rMax', 'tone', 'behavior', 'action', 't
 
 const TEXT_FIELDS: ReadonlySet<string> = new Set(['tone', 'behavior', 'action']);
 
-/** กลุ่มที่แก้ (ข้อความเทียบหลังตัดช่องว่างหัวท้ายแบบฐานข้อมูล) (ช่องที่แก้ได้ต่างจากที่บันทึกไว้) เรียงตามลำดับกติกาของ draft */
+/** กลุ่มที่แก้ (ช่องที่แก้ได้ต่างจากที่บันทึกไว้ · ข้อความเทียบหลังตัดช่องว่างหัวท้ายแบบฐานข้อมูล) เรียงตามลำดับกติกาของ draft */
 export function rfmChangedKeys(draft: ReadonlyArray<RfmSeg>, saved: ReadonlyArray<RfmSeg>): string[] {
   return draft
     .filter((d) => {
