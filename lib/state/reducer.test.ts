@@ -103,6 +103,12 @@ describe('global brand', () => {
 });
 
 describe('rfmConfig', () => {
+  it('setRfmConfig replaces the RFM rules (after saving the settings)', () => {
+    const next = DEFAULT_RFM_CONFIG.map((s) => (s.key === 'Warm' ? { ...s, rMax: 45 } : s));
+    const s = reducer(ready, { type: 'setRfmConfig', config: next });
+    expect(s.rfmConfig.find((x) => x.key === 'Warm')?.rMax).toBe(45);
+    expect(reducer({ ...ready, phase: 'expired' }, { type: 'setRfmConfig', config: next }).rfmConfig).toEqual(ready.rfmConfig);
+  });
   it('starts with the built-in rules and takes the loaded ones', () => {
     expect(initialState.rfmConfig.map((s) => s.key)).toContain('Hot');
     expect(ready.rfmConfig.map((s) => s.key)).not.toContain('Hot');

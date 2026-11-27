@@ -69,13 +69,15 @@ export type Action =
   | { type: 'setUi'; patch: Partial<UiFilters> }
   | { type: 'setPool'; patch: Partial<PoolUi> }
   | { type: 'invalidatePool' }
+  /** หลังบันทึกหน้าตั้งค่า RFM: กติกา + Action Context ชุดใหม่ */
+  | { type: 'setRfmConfig'; config: RfmSeg[] }
   /** ไม่อยู่ใน DATA_ACTIONS: ตั้งจาก localStorage ได้ก่อนโหลดข้อมูลเสร็จ */
   | { type: 'setBrand'; brand: BrandScope }
   /** ไม่อยู่ใน DATA_ACTIONS เช่นกัน · ตอน loaded ปรับตามสิทธิ์/รายชื่อทีม */
   | { type: 'setViewAs'; id: string | null };
 
 const DATA_ACTIONS: ReadonlySet<Action['type']> = new Set<Action['type']>([
-  'upsertLead', 'patchLead', 'removeLead', 'upsertCampaign', 'upsertRep', 'setUi', 'setPool', 'invalidatePool',
+  'upsertLead', 'patchLead', 'removeLead', 'upsertCampaign', 'upsertRep', 'setUi', 'setPool', 'invalidatePool', 'setRfmConfig',
 ]);
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -118,6 +120,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, pool: { ...state.pool, ...action.patch } };
     case 'invalidatePool':
       return { ...state, poolVersion: state.poolVersion + 1 };
+    case 'setRfmConfig':
+      return { ...state, rfmConfig: action.config };
     case 'setBrand':
       return { ...state, brand: action.brand };
     case 'setViewAs':

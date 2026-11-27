@@ -8,6 +8,7 @@ describe('routes', () => {
     expect(routeKey('/leads')).toBe('leads');
     expect(routeKey('/mine/')).toBe('mine');
     expect(routeKey('/rfm')).toBe('rfm');
+    expect(routeKey('/rfm/settings')).toBe('rfm');
     expect(routeKey('/campaigns/hosttail')).toBe('campaign-hosttail');
     expect(routeKey('/nope')).toBe('leads');
     expect(routeKey(null)).toBe('leads');
@@ -20,6 +21,7 @@ describe('routes', () => {
     expect(routeMeta('/pool', [])).toEqual({ key: 'pool', title: 'ถังกลาง', sub: '' });
     expect(routeMeta('/outreach', [])).toEqual({ key: 'outreach', title: 'ส่งข้อความ', sub: '' });
     expect(routeMeta('/rfm', [])).toEqual({ key: 'rfm', title: 'กลุ่มลูกค้า RFM', sub: 'แตะกลุ่มในแผนที่เพื่อดูแนวทางและกรองรายชื่อ' });
+    expect(routeMeta('/rfm/settings/', [])).toEqual({ key: 'rfm', title: 'ตั้งค่า RFM', sub: 'เกณฑ์และแนวทางของแต่ละกลุ่ม' });
   });
   it('counts the brand campaigns in the campaign sub', () => {
     expect(routeMeta('/campaigns/bebeplay', camps)).toEqual({ key: 'campaign-bebeplay', title: 'แคมเปญ Bebeplay', sub: '2 แคมเปญ' });
