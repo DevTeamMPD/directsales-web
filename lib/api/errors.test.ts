@@ -109,3 +109,10 @@ describe('errorMessage', () => {
     expect(errorMessage(new TypeError('Failed to fetch'))).toBe(NETWORK_TEXT);
   });
 });
+
+describe('toThaiError: RFM settings', () => {
+  it('maps the settings errors', () => {
+    expect(toThaiError('invalid_rfm_config: range')).toBe('ตั้งค่า RFM ไม่ถูกต้อง ตรวจช่วง F / R ความยาวข้อความ และ template ของแต่ละกลุ่ม');
+    expect(toThaiError('rfm_busy')).toBe('ระบบกำลังอัปเดตฐานลูกค้ารอบเวลา ลองบันทึกใหม่ในอีก 1 นาที');
+  });
+});

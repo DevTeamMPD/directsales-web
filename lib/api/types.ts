@@ -196,3 +196,7 @@ export interface RfmSegJson {
 }
 /** แถวของ dsales_rfm_map: segment '' = ยังไม่มีกลุ่ม · n = ทุกคนในขอบเขต · contactable = ไม่ซื้อมา ≥ 30 วัน (จอง/ทักได้) */
 export interface RfmMapRow { segment: string; n: number | string; contactable: number | string }
+/** แถวของ dsales_rfm_config_preview: ลูกค้าทั้งทีม (ไม่รวม CS-B2B) ต่อกลุ่ม ตามกติกาปัจจุบัน (n_now) / กติกาที่ส่งไป (n_after) */
+export interface RfmPreviewRow { segment: string; n_now: number | string; n_after: number | string }
+/** ผลของ dsales_rfm_config_save: config ใหม่ + จำนวนลูกค้าที่ย้ายกลุ่ม */
+export interface RfmSaveResult { config: RfmSegJson[]; moved: number }

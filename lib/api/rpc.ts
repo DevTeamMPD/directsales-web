@@ -7,7 +7,7 @@ import type {
   ProductRow,
   BaseFilterJson, BatchDetail, BatchRow, CampaignRow, ChannelRowJson, ChatSessionJson, ContactType, EnqueueResult, JstTagRow, LeadJson, LeadStatus, MeRow,
   MemberJson, MemberTagsRow, NewCampaign, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateInput, WorkerRoom,
-  WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson,
+  WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson, RfmPreviewRow, RfmSaveResult,
 } from './types';
 
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null; status?: number };
@@ -93,6 +93,10 @@ export const getRfmConfig = () => call<RfmSegJson[]>('dsales_rfm_config_get');
 /** จำนวนลูกค้าต่อกลุ่มของหน้า /rfm ตามขอบเขต + แบรนด์ ('' = ยังไม่มีกลุ่ม) */
 export const getRfmMap = (scope: BaseScope, brand: Brand | null, asUser?: string | null) =>
   call<RfmMapRow[]>('dsales_rfm_map', { p_scope: scope, p_brand: brand || null, ...(asUser ? { p_as: asUser } : {}) });
+/** หัวหน้า: จำนวนลูกค้าต่อกลุ่ม ตอนนี้ / หลังใช้กติกาที่ส่งไป (ไม่เขียนข้อมูล) */
+export const previewRfmConfig = (segments: RfmSegJson[]) => call<RfmPreviewRow[]>('dsales_rfm_config_preview', { p_segments: segments });
+/** หัวหน้า: บันทึกกติกา + Action Context แล้วคำนวณกลุ่มของลูกค้าทุกคนใหม่ */
+export const saveRfmConfig = (segments: RfmSegJson[]) => call<RfmSaveResult>('dsales_rfm_config_save', { p_segments: segments });
 export const getCustomerPurchases = (phone: string) => call<PurchaseRowJson[]>('dsales_customer_purchases', { p_phone: phone });
 export const getCustomerChannels = (phone: string) => call<ChannelRowJson[]>('dsales_customer_channels', { p_phone: phone });
 export const getCustomerChats = (phone: string, sinceIso: string | null) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReps, mapCampaign, mapChannel, mapChatRoom, mapLead, mapPoolRow, mapPurchase, mapRfmConfig, metaInboxUrl, normProvider, rowsTotal, upsertLead } from './map';
+import { buildReps, mapCampaign, mapChannel, mapChatRoom, mapLead, mapPoolRow, mapPurchase, mapRfmConfig, metaInboxUrl, rfmConfigJson, normProvider, rowsTotal, upsertLead } from './map';
 import { DEFAULT_RFM_CONFIG } from '@/lib/domain/rfm';
 import { leadJson } from './test-helpers';
 import type { CampaignRow, MeRow, PoolRowJson, TeamRow } from './types';
@@ -203,5 +203,18 @@ describe('mapRfmConfig (dsales_rfm_config_get)', () => {
   it('falls back to the built-in rules when the server has none', () => {
     expect(mapRfmConfig(null)).toEqual([...DEFAULT_RFM_CONFIG]);
     expect(mapRfmConfig([])).toEqual([...DEFAULT_RFM_CONFIG]);
+  });
+});
+
+describe('rfmConfigJson (input of dsales_rfm_config_preview / _save)', () => {
+  it('is the inverse of mapRfmConfig', () => {
+    const json = rfmConfigJson(DEFAULT_RFM_CONFIG);
+    expect(json).toHaveLength(10);
+    expect(json[6]).toEqual({
+      key: 'Hot', sort: 7, f_min: 1, f_max: 1, r_min: 0, r_max: 30, fallback: false,
+      tone: 'ต้อนรับ', behavior: DEFAULT_RFM_CONFIG[6].behavior, action: DEFAULT_RFM_CONFIG[6].action,
+      template_bebeplay: null, template_hosttail: null, no_outreach: false,
+    });
+    expect(mapRfmConfig(json)).toEqual([...DEFAULT_RFM_CONFIG]);
   });
 });

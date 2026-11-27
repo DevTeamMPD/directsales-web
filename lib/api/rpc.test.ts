@@ -5,7 +5,7 @@ vi.mock('@/lib/supabase/client', () => ({ db: () => ({ rpc, from }) }));
 
 import {
   addMember, cancelOutreach, claimCustomer, enqueueOutreach, findWorkerRooms, getBaseCustomers, getMe, getRoomsForPhones, getOutreachBatch, getOutreachBatches,
-  getRfmConfig, getRfmMap, getTemplates, getWorkerStatus, logContact, previewOutreach, saveTemplate, setCampaignClaimMode, setWorkerSettings,
+  getRfmConfig, getRfmMap, getTemplates, getWorkerStatus, logContact, previewOutreach, previewRfmConfig, saveRfmConfig, saveTemplate, setCampaignClaimMode, setWorkerSettings,
 } from './rpc';
 
 beforeEach(() => {
@@ -163,5 +163,15 @@ describe('RFM page RPCs', () => {
     expect(rpc).toHaveBeenLastCalledWith('dsales_rfm_map', { p_scope: 'team', p_brand: null });
     await getRfmMap('mine', 'hosttail', 'u-9');
     expect(rpc).toHaveBeenLastCalledWith('dsales_rfm_map', { p_scope: 'mine', p_brand: 'hosttail', p_as: 'u-9' });
+  });
+  it('sends the settings to preview and save', async () => {
+    const segs = [{ key: 'Hot', sort: 7, f_min: 1, f_max: 1, r_min: 0, r_max: 30, fallback: false, tone: 'ต้อนรับ', behavior: '', action: '',
+      template_bebeplay: null, template_hosttail: null, no_outreach: false }];
+    rpc.mockResolvedValue({ data: [], error: null });
+    await previewRfmConfig(segs);
+    expect(rpc).toHaveBeenLastCalledWith('dsales_rfm_config_preview', { p_segments: segs });
+    rpc.mockResolvedValue({ data: { config: segs, moved: 3 }, error: null });
+    await expect(saveRfmConfig(segs)).resolves.toEqual({ config: segs, moved: 3 });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_rfm_config_save', { p_segments: segs });
   });
 });

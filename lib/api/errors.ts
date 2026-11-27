@@ -41,6 +41,9 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   ai_not_configured: 'ยังไม่ได้ตั้งค่า AI (ANTHROPIC_API_KEY) บนเซิร์ฟเวอร์',
   ai_daily_limit: 'วิเคราะห์ด้วย AI ครบเพดานของวันนี้แล้ว ลองใหม่พรุ่งนี้ (หรือให้ dev ปรับ ai_daily_limit)',
   ai_nothing_to_undo: 'ไม่มีผล AI ให้ย้อนกลับ (สถานะถูกเปลี่ยนไปแล้ว หรือย้อนกลับไปแล้ว)',
+  // ตั้งค่า RFM (20261127100000)
+  invalid_rfm_config: 'ตั้งค่า RFM ไม่ถูกต้อง ตรวจช่วง F / R ความยาวข้อความ และ template ของแต่ละกลุ่ม',
+  rfm_busy: 'ระบบกำลังอัปเดตฐานลูกค้ารอบเวลา ลองบันทึกใหม่ในอีก 1 นาที',
   invalid_input: 'ข้อมูลที่ส่งไม่ถูกต้อง',
 };
 
