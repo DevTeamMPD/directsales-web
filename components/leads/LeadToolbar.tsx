@@ -1,17 +1,21 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { FilterButton, FilterSheet } from '@/components/ui/FilterSheet';
 import type { Lead } from '@/lib/api/types';
 import { PATHS } from '@/lib/constants';
 import { inBrand } from '@/lib/domain/brand';
-import { CHIP_DOT, chipLabel, statusCounts, STATUS_CHIPS, type SortKey } from '@/lib/domain/leads';
+import { CHIP_DOT, chipLabel, leadFilterCount, statusCounts, STATUS_CHIPS, type SortKey } from '@/lib/domain/leads';
+import { presetPeriod } from '@/lib/domain/period';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 
 /**
  * toolbar ลีด: ค้นหา (กรองทุกตัวอักษร ไม่ debounce — input เดิมไม่ถูกสร้างใหม่ focus/caret จึงอยู่ที่เดิม),
  * ชิปสถานะพร้อมจำนวน (นับจาก base ที่ผ่านช่วงวันที่), แคมเปญ (หน้า Direct Sale — เฉพาะแบรนด์ใหญ่ที่เลือก), เรียง, เซลล์ (หัวหน้า)
+ * มือถือ (≤ 760px): เหลือค้นหา + ปุ่ม "ตัวกรอง" + ชิปสถานะแถวเดียว (ซ่อนชิปที่เป็น 0) — แคมเปญ/เรียง/เซลล์ และการ์ดช่วงวันที่ (period) อยู่ในแผ่นตัวกรอง
+ * period = การ์ดช่วงวันที่ที่ให้ toolbar นี้ดูแล (จอกว้างแสดงเหนือ toolbar ตามเดิม) · shown = จำนวนรายการหลังกรอง (ข้อความปุ่มปิดแผ่น)
  */
-export function LeadToolbar({ base, withCampSelect }: { base: Lead[]; withCampSelect: boolean }) {
+export function LeadToolbar({ base, withCampSelect, period, shown }: { base: Lead[]; withCampSelect: boolean; period?: ReactNode; shown?: number }) {
   const { ui, today, isAdmin, reps, campaigns, brand } = useAppState();
   const { setUi } = useActions();
   const counts = useMemo(() => statusCounts(base, ui.period, today), [base, ui.period, today]);
@@ -21,20 +25,13 @@ export function LeadToolbar({ base, withCampSelect }: { base: Lead[]; withCampSe
   useEffect(() => {
     if (campOut) setUi({ camp: 'all' });
   }, [campOut, setUi]);
-  return (
-    <div className="toolbar">
-      <label className="search" htmlFor="q">
-        <svg viewBox="0 0 24 24"><path d={PATHS.search} /></svg>
-        <input id="q" type="search" placeholder="ค้นหา ชื่อ, เบอร์, เลขบิล, ร้านค้า" value={ui.q} onChange={(e) => setUi({ q: e.target.value })} />
-      </label>
-      <div className="chip-row">
-        {STATUS_CHIPS.map((s) => (
-          <button key={s} className={`chip ${ui.status === s ? 'active' : ''}`} data-chip={s} onClick={() => setUi({ status: s })}>
-            {s === 'all' ? null : <i className="dot" style={{ background: CHIP_DOT[s] }} />}
-            {chipLabel(s)} ({counts[s]})
-          </button>
-        ))}
-      </div>
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const has = { camp: withCampSelect, rep: isAdmin, period: period !== undefined };
+  const active = leadFilterCount(ui, has);
+  const clear = () => setUi({ ...(has.period ? { period: presetPeriod('all', today) } : {}), ...(has.camp ? { camp: 'all' } : {}), ...(has.rep ? { rep: 'all' } : {}) });
+  const fields = (
+    <div className="filter-fields">
       {withCampSelect ? (
         <select id="camp-sel" className="select" aria-label="แคมเปญ" value={campOut ? 'all' : ui.camp} onChange={(e) => setUi({ camp: e.target.value })}>
           <option value="all">แคมเปญทั้งหมด</option>
@@ -58,5 +55,32 @@ export function LeadToolbar({ base, withCampSelect }: { base: Lead[]; withCampSe
         </select>
       ) : null}
     </div>
+  );
+  return (
+    <>
+      {period !== undefined && !open ? <div className="filter-fields">{period}</div> : null}
+      <div className="toolbar">
+        <label className="search has-filter" htmlFor="q">
+          <svg viewBox="0 0 24 24"><path d={PATHS.search} /></svg>
+          <input id="q" type="search" placeholder="ค้นหา ชื่อ, เบอร์, เลขบิล, ร้านค้า" value={ui.q} onChange={(e) => setUi({ q: e.target.value })} />
+        </label>
+        <FilterButton id="filter-btn" count={active} onClick={() => setOpen(true)} />
+        <div className="chip-row">
+          {STATUS_CHIPS.map((s) => (
+            <button key={s} className={`chip ${ui.status === s ? 'active' : ''}`} data-chip={s} data-n={s === 'all' ? undefined : counts[s]} onClick={() => setUi({ status: s })}>
+              {s === 'all' ? null : <i className="dot" style={{ background: CHIP_DOT[s] }} />}
+              {chipLabel(s)} ({counts[s]})
+            </button>
+          ))}
+        </div>
+        {open ? null : fields}
+      </div>
+      {open ? (
+        <FilterSheet onClose={close} onClear={clear} canClear={active > 0} doneText={shown === undefined ? 'ดูผลลัพธ์' : `ดู ${shown.toLocaleString('th-TH')} รายการ`}>
+          {period}
+          {fields}
+        </FilterSheet>
+      ) : null}
+    </>
   );
 }

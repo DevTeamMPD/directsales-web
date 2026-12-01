@@ -84,6 +84,10 @@ export function buildFilterJson(f: BaseFilters): BaseFilterJson {
 
 export const hasFilters = (f: BaseFilters): boolean => Object.keys(buildFilterJson(f)).length > 0;
 
+/** ตัวเลขบนปุ่ม "ตัวกรอง" ของมือถือ: นับเฉพาะตัวกรองที่อยู่ในแผ่นตัวกรอง (ชิปกลุ่ม/ส่งแชตได้ อยู่บนหน้า · เรียงตามไม่ใช่ตัวกรอง) */
+export const sheetFilterCount = (f: BaseFilters): number =>
+  [f.dormant, f.ltv, f.orders, f.provider, f.tag].filter((v) => v.trim()).length;
+
 export function toggleRfm(f: BaseFilters, value: string): BaseFilters {
   return { ...f, rfm: f.rfm.includes(value) ? f.rfm.filter((v) => v !== value) : [...f.rfm, value] };
 }

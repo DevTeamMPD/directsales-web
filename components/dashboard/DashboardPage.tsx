@@ -55,7 +55,7 @@ export function DashboardPage() {
   return (
     <>
       <PeriodCard />
-      <div className="toolbar">
+      <div className="toolbar chip-line">
         {brandChips(A, isAdmin).map((c) => (
           <button key={c.key} className={`chip ${brand === c.key ? 'active' : ''}`} data-brand={c.key} onClick={() => setBrand(c.key)}>
             {c.dot ? <i className="dot" style={{ background: c.dot }} /> : null}
@@ -72,7 +72,7 @@ export function DashboardPage() {
       </div>
       <div className="panel">
         <div className="panel-h"><h2>เปรียบเทียบแยกแบรนด์</h2></div>
-        <div className="table-wrap">
+        <div className="table-wrap dash-table">
           <table>
             <thead>
               <tr>
@@ -109,7 +109,7 @@ export function DashboardPage() {
           </div>
         </div>
         {comm.rows.length ? (
-          <div className="table-wrap">
+          <div className="table-wrap dash-table">
             <table>
               <thead>
                 <tr>

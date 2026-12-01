@@ -35,8 +35,7 @@ export function LeadsPage() {
           <span className="lbl-long">+ เพิ่มลูกค้าจากถังลูกค้าทั้งหมด</span><span className="lbl-short">+ จากถัง</span>
         </button>
       </TopbarActions>
-      <PeriodCard />
-      <LeadToolbar base={base} withCampSelect />
+      <LeadToolbar base={base} withCampSelect period={<PeriodCard />} shown={list.length} />
       <LeadTable list={list} opts={{ selectable: true, rfm: true }} />
     </>
   );
