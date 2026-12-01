@@ -124,7 +124,7 @@ export function CampaignPage({ brand }: { brand: Brand }) {
           <div className="quota card" style={{ padding: '10px 14px' }}>
             ลีดในแคมเปญนี้ <b>{q.n}</b> รายการ · ที่ฉันดูแล <b>{q.mine}</b> · ยังไม่มีผู้ดูแล <b>{q.free}</b> · วิธีจอง: <b>{q.mode}</b>
           </div>
-          <LeadToolbar base={base} withCampSelect={false} />
+          <LeadToolbar base={base} withCampSelect={false} shown={list.length} />
           <LeadTable list={list} opts={{ mode: modeOf(sel, campaigns), perCamp: isCamps }} />
           </>
           )}

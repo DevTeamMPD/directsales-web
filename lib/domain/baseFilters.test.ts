@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChatRoom, PoolRow } from '@/lib/api/types';
 import {
   buildFilterJson, DORMANT_PRESETS, EMPTY_FILTERS, filtersFromQuery, filtersToQuery, hasFilters, LTV_PRESETS, matchesFilters, ORDERS_PRESETS,
-  PROVIDER_OPTIONS, resultCountText, RFM_OPTIONS, roomNote, roomOpensMeta, roomSearchName, roomTitle, SORT_OPTIONS, sortBaseRows, tagOptions, toggleRfm, type BaseFilters,
+  PROVIDER_OPTIONS, resultCountText, RFM_OPTIONS, roomNote, roomOpensMeta, roomSearchName, roomTitle, SORT_OPTIONS, sheetFilterCount, sortBaseRows, tagOptions, toggleRfm, type BaseFilters,
 } from './baseFilters';
 
 const F = (over: Partial<BaseFilters> = {}): BaseFilters => ({ ...EMPTY_FILTERS, ...over });
@@ -145,5 +145,17 @@ describe('room icons', () => {
     expect(roomSearchName(room({ name: 'ชื่อห้องนี้' }), { chat: 'ชื่อแชตลูกค้า', name: 'ลูกค้า' })).toBe('ชื่อห้องนี้');
     expect(roomSearchName(room(), { chat: 'ชื่อแชตลูกค้า', name: 'ลูกค้า' })).toBe('ชื่อแชตลูกค้า');
     expect(roomSearchName(room(), { chat: '', name: 'ลูกค้า' })).toBe('ลูกค้า');
+  });
+});
+
+describe('sheetFilterCount (ตัวเลขบนปุ่ม "ตัวกรอง" ของมือถือ)', () => {
+  it('counts only the filters that live in the sheet', () => {
+    expect(sheetFilterCount(EMPTY_FILTERS)).toBe(0);
+    expect(sheetFilterCount({ ...EMPTY_FILTERS, rfm: ['Loyal'], hasChat: true })).toBe(0); // ชิปอยู่นอกแผ่นตัวกรอง
+    expect(sheetFilterCount({ ...EMPTY_FILTERS, dormant: '366-', ltv: '5000-', orders: '2-', provider: 'line', tag: ' Admin_Sao ' })).toBe(5);
+    expect(sheetFilterCount({ ...EMPTY_FILTERS, tag: '   ' })).toBe(0);
+  });
+  it('the sort order is not a filter', () => {
+    expect(sheetFilterCount({ ...EMPTY_FILTERS, sort: 'dormant_desc' })).toBe(0);
   });
 });

@@ -15,7 +15,8 @@ test.beforeEach(async ({ page }) => {
 for (const path of PAGES) {
   test(`fits a 390px phone: ${path}`, async ({ page }) => {
     await page.goto(`${APP}${path}`);
-    await expect(page.locator('#view > *').first()).toBeVisible({ timeout: 60_000 });
+    // ลูกแรกของ #view บน /leads คือกล่องการ์ดช่วงวันที่ ซึ่งมือถือซ่อนไว้ (อยู่ในแผ่นตัวกรอง) — รอลูกแรกที่แสดงผล
+    await expect(page.locator('#view > *:visible').first()).toBeVisible({ timeout: 60_000 });
     await expectAllBrands(page);
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -24,7 +25,8 @@ for (const path of PAGES) {
       const main = document.querySelector('.main') as HTMLElement;
       const topbar = document.querySelector('.topbar') as HTMLElement;
       const chipRow = document.querySelector('.chip-row');
-      const chipTops = new Set(Array.from(chipRow?.children ?? []).map((c) => Math.round(c.getBoundingClientRect().top)));
+      // ชิปที่มี 0 รายการถูกซ่อนบนมือถือ — นับเฉพาะชิปที่แสดง
+      const chipTops = new Set(Array.from(chipRow?.children ?? []).filter((c) => (c as HTMLElement).offsetParent !== null).map((c) => Math.round(c.getBoundingClientRect().top)));
       const small = Array.from(document.querySelectorAll<HTMLElement>('.topbar .btn, .topbar .icon-btn, .topbar .select, #view .btn:not(.sm), #view .select, #view .input:not([type=checkbox]), #view .search'))
         .filter((el) => el.offsetParent !== null && el.getBoundingClientRect().height < 44)
         .map((el) => `${el.tagName}.${el.className}#${el.id} ${Math.round(el.getBoundingClientRect().height)}px`);
@@ -43,6 +45,59 @@ for (const path of PAGES) {
     expect(m.small, 'touch targets under 44px').toEqual([]);
   });
 }
+
+// หน้าที่เซลล์ใช้บนมือถือ: รายการลูกค้าเป็นการ์ดเต็มความกว้างจอ (ไม่เลื่อนข้าง), ตัวกรองรองอยู่ในแผ่นตัวกรอง, รายการเริ่มในครึ่งจอบน
+for (const [path, btn, field] of [['/leads', '#filter-btn', '#sort-sel'], ['/mine', '#base-filter-btn', '#base-sort']] as const) {
+  test(`customer cards and the filter sheet: ${path}`, async ({ page }) => {
+    await page.goto(`${APP}${path}`);
+    await expect(page.locator('#view tbody tr').first()).toBeVisible({ timeout: 60_000 });
+    const m = await page.evaluate(() => {
+      const wrap = document.querySelector('#view .table-wrap') as HTMLElement;
+      const rows = Array.from(document.querySelectorAll<HTMLElement>('#view tbody tr')).map((r) => r.getBoundingClientRect());
+      const last = document.querySelector('#view tbody tr')?.lastElementChild as HTMLElement; // ปุ่มดำเนินการของแถวแรก
+      return {
+        listTop: wrap.getBoundingClientRect().top,
+        sideScroll: wrap.scrollWidth - wrap.clientWidth,
+        rowLeft: Math.min(...rows.map((r) => r.left)),
+        rowRight: Math.max(...rows.map((r) => r.right)),
+        actionRight: last.getBoundingClientRect().right,
+      };
+    });
+    expect(m.listTop, 'customer list starts in the top half of the screen').toBeLessThan(300);
+    expect(m.sideScroll, 'customer list scrolls sideways').toBeLessThanOrEqual(0);
+    expect(m.rowLeft).toBeGreaterThanOrEqual(0);
+    expect(m.rowRight, 'a card is wider than the screen').toBeLessThanOrEqual(390);
+    expect(m.actionRight, 'row action is off screen').toBeLessThanOrEqual(390);
+
+    await expect(page.locator(field)).toBeHidden();
+    await page.locator(btn).click();
+    const sheet = page.locator('#filter-sheet .modal');
+    await expect(sheet.locator(field)).toBeVisible();
+    await expect(page.locator(field)).toHaveCount(1); // ช่องกรอกมีชุดเดียว (ย้ายเข้าแผ่น ไม่ได้สร้างซ้ำ)
+    const box = await sheet.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844).toBe(true);
+    await page.locator('#filter-done').click();
+    await expect(page.locator('#filter-sheet')).toHaveCount(0);
+    await expect(page.locator(field)).toBeHidden();
+  });
+}
+
+test('the filter button shows how many filters are on and the sheet clears them', async ({ page }) => {
+  await page.goto(`${APP}/mine`);
+  await expect(page.locator('#view tbody tr').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#base-filter-btn .count')).toHaveCount(0);
+  await page.locator('#base-filter-btn').click();
+  await page.locator('#base-dormant').selectOption('91-180');
+  await page.locator('#filter-done').click();
+  await expect(page.locator('#base-filter-btn .count')).toHaveText('1');
+  await expect(page).toHaveURL(/dormant=91-180/);
+  await page.locator('#base-filter-btn').click();
+  await page.locator('#filter-clear').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#filter-sheet')).toHaveCount(0);
+  await expect(page.locator('#base-filter-btn .count')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/mine$/);
+});
 
 test('menu drawer opens and lists every page without scrolling sideways', async ({ page }) => {
   await page.goto(`${APP}/leads`);

@@ -25,6 +25,18 @@ async function settle(page: Page) {
   await page.waitForTimeout(200);
 }
 
+/** มือถือ: select ตัวกรอง/ล้างตัวกรอง อยู่ในแผ่นตัวกรอง (ปุ่ม #base-filter-btn) — เปิดแผ่น ทำ fn แล้วปิด · จอกว้าง: ทำ fn บนหน้าเลย */
+async function inFilters(page: Page, fn: () => Promise<void>) {
+  const btn = page.locator('#base-filter-btn');
+  const phone = await btn.isVisible();
+  if (phone) await btn.click();
+  await fn();
+  if (phone) {
+    await page.locator('#filter-done').click();
+    await expect(page.locator('#filter-sheet')).toHaveCount(0);
+  }
+}
+
 /** .main เป็นกล่อง scroll สูงเท่าจอ — ปลดให้ยาวตามเนื้อหาก่อนถ่าย #view (เหมือน visual-parity.spec.ts) */
 async function unclip(page: Page) {
   await page.addStyleTag({
@@ -98,7 +110,9 @@ for (const s of SIZES) {
       await expect(page.locator('[data-rfm] .lbl')).toHaveText(['Champion', 'Loyal', 'Promising', 'Need Attention', 'Hot', 'Warm', 'Cold', "Shouldn't Lose", 'Sleepers', 'Lost']);
       await expect(page.locator('[data-rfm=Loyal]')).toHaveAttribute('title', 'ซื้อ 4 ครั้งขึ้นไป · ซื้อล่าสุดไม่เกิน 90 วัน');
       await expect(page.locator('#base-sort option')).toHaveText(['มูลค่าสูงสุด', 'หายนานสุด', 'เพิ่งหายไป', 'ซื้อล่าสุด', 'ซื้อบ่อยสุด']);
-      await expect(page.locator('#base-tag')).toBeVisible(); // Dev MPD เป็นหัวหน้า
+      await inFilters(page, async () => {
+        await expect(page.locator('#base-tag')).toBeVisible(); // Dev MPD เป็นหัวหน้า
+      });
 
       // คอลัมน์ช่องทาง: ปุ่มโทร + ไอคอนห้องแชตทุกแถว ห้องที่ worker ส่งไม่ได้แสดงจางพร้อมเหตุผล
       const first = page.locator('#view tbody tr').first();
@@ -123,17 +137,26 @@ for (const s of SIZES) {
       await expect(page.locator('#base-clear')).toBeEnabled();
 
       await page.locator('#base-chat').click();
-      await page.locator('#base-provider').selectOption('facebook');
+      await inFilters(page, () => page.locator('#base-provider').selectOption('facebook').then(() => undefined));
       await expect(page.locator('#base-count')).toHaveText('พบ 5 คน');
       for (const tr of await page.locator('#view tbody tr').all()) await expect(tr.locator('[data-room] img[alt=Facebook]').first()).toBeVisible();
 
-      await page.locator('#base-clear').click();
+      // ล้างทั้งหมด: จอกว้าง = ปุ่มล้างตัวกรองบนหน้า · มือถือ = ล้างในแผ่นตัวกรอง (select) แล้วปิดชิปบนหน้าเอง
+      if (s.tag === 'mobile') {
+        await inFilters(page, () => page.locator('#filter-clear').click());
+        await page.locator('[data-rfm=Loyal]').click();
+        await page.locator('#base-chat').click();
+      } else {
+        await page.locator('#base-clear').click();
+      }
       await expect(page.locator('#base-count')).toHaveText('พบ 67 คน');
       await expect(page.locator('[data-rfm=Loyal]')).not.toHaveClass(/active/);
       await expect(page).toHaveURL(/\/pool$/);
 
-      await page.locator('#base-dormant').selectOption('366-');
-      await page.locator('#base-sort').selectOption('dormant_desc');
+      await inFilters(page, async () => {
+        await page.locator('#base-dormant').selectOption('366-');
+        await page.locator('#base-sort').selectOption('dormant_desc');
+      });
       await expect(page.locator('#base-count')).toHaveText(/^พบ \d+ คน$/);
       const days = (await page.locator('#view tbody tr td:nth-child(4) > div').allInnerTexts()).map((t) => Number(t.replace(/\D/g, '')));
       expect(days.length).toBeGreaterThan(0);

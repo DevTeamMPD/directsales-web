@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PoolDetailModal } from '@/components/modals/PoolDetailModal';
 import { SendOutreachModal } from '@/components/modals/SendOutreachModal';
 import { useJst } from '@/components/leads/useJst';
 import { useLeadActions } from '@/components/leads/useLeadActions';
+import { FilterButton, FilterSheet } from '@/components/ui/FilterSheet';
 import { errorMessage } from '@/lib/api/errors';
 import { mapPoolRow, rowsTotal } from '@/lib/api/map';
 import { getBaseCustomers, getBaseSegmentCounts, getJstAdminTags } from '@/lib/api/rpc';
@@ -14,7 +15,7 @@ import { PAGE, PATHS, type Brand } from '@/lib/constants';
 import { pageBrand } from '@/lib/domain/brand';
 import {
   ANY_LABEL, buildFilterJson, DORMANT_PRESETS, EMPTY_FILTERS, filtersFromQuery, filtersToQuery, hasFilters, LTV_PRESETS, NO_TAG, NO_TAG_LABEL,
-  ORDERS_PRESETS, PROVIDER_OPTIONS, resultCountText, RFM_OPTIONS, SORT_OPTIONS, tagOptions, toggleRfm, type BaseFilters, type BaseSort,
+  ORDERS_PRESETS, PROVIDER_OPTIONS, resultCountText, RFM_OPTIONS, sheetFilterCount, SORT_OPTIONS, tagOptions, toggleRfm, type BaseFilters, type BaseSort,
 } from '@/lib/domain/baseFilters';
 import {
   baseAction, canNext, clampPage, claimBrand, demoBase, dormantText, keepTotal, NO_BRAND_TEXT, pageRange, type BaseScopeKey, type RowAction,
@@ -56,6 +57,8 @@ function initialFilter(): BaseFilter {
  * - ช่องติ๊กหน้าแถว (ส่งข้อความผ่าน JST worker): จำที่เลือกข้ามหน้า/คำค้น/ตัวกรอง (key = เบอร์ เก็บภาพของแถวรวม chatBrands),
  *   หัวตารางติ๊กทุกแถวของหน้านี้, แถบลอยด้านล่าง "เลือก N คน · ส่งข้อความ" ส่งได้ไม่เกิน outreach_max_batch
  *   popup เริ่มที่แบรนด์ที่คนที่เลือกมีห้องแชตมากที่สุด แล้ว preview แสดงรายการที่ถูกข้าม
+ * - มือถือ (≤ 760px): ค้นหา + ปุ่ม "ตัวกรอง" (select ทั้งหมดอยู่ในแผ่นตัวกรอง), ชิปกลุ่มแถวเดียวเลื่อนข้าง (ซ่อนกลุ่มที่มี 0 คน),
+ *   ลูกค้า 1 คน = 1 การ์ด (.cards.base-cards ใน styles/app.css — markup ตารางเดิม จอกว้างไม่เปลี่ยน)
  */
 /** fixedRfm = ฝังในหน้า /rfm: ล็อกตัวกรองกลุ่มลูกค้าเป็นกลุ่มนี้ ซ่อนชิปกลุ่ม และไม่อ่าน/เขียนตัวกรองใน URL (URL เป็นของหน้า /rfm) */
 export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: string }) {
@@ -76,6 +79,8 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
   const [sel, setSel] = useState<ReadonlyMap<string, SelRow>>(() => new Map());
   const [liveTags, setLiveTags] = useState<string[]>([]);
   const headBox = useRef<HTMLInputElement>(null);
+  const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
   const max = useOutreachMax(sel.size > 0);
   // ?brand= ของลิงก์เดิม → ตั้งแบรนด์ใหญ่ครั้งเดียว (ยังไม่โหลดจนกว่าแบรนด์ใหญ่จะตามลิงก์ — กันโหลดแบรนด์เก่าทิ้ง 1 รอบ)
   const [linkBrand] = useState(() => (embedded ? '' : urlState().brand));
@@ -229,75 +234,84 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
     openModal(<PoolDetailModal row={r} footer={a.kind === 'disabled' ? null : a} onClaim={(seq) => claim(r, a, seq)} />);
   };
 
+  const fields = (
+    <div className="filter-fields">
+      <select id="base-dormant" className="select" aria-label="ไม่ได้ซื้อมา" {...selectProps('dormant')}>
+        <option value="">{ANY_LABEL.dormant}</option>
+        {DORMANT_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+      </select>
+      <select id="base-ltv" className="select" aria-label="ยอดซื้อสะสม" {...selectProps('ltv')}>
+        <option value="">{ANY_LABEL.ltv}</option>
+        {LTV_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+      </select>
+      <select id="base-orders" className="select" aria-label="จำนวนออเดอร์" {...selectProps('orders')}>
+        <option value="">{ANY_LABEL.orders}</option>
+        {ORDERS_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+      </select>
+      <select id="base-provider" className="select" aria-label="ช่องทาง" {...selectProps('provider')}>
+        <option value="">{ANY_LABEL.provider}</option>
+        {PROVIDER_OPTIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+      </select>
+      {isAdmin ? (
+        <select id="base-tag" className="select" aria-label="Tag" {...selectProps('tag')}>
+          <option value="">{ANY_LABEL.tag}</option>
+          <option value={NO_TAG}>{NO_TAG_LABEL}</option>
+          {tags.map((t) => <option key={t} value={t}>{t}</option>)}
+          {f.filters.tag && f.filters.tag !== NO_TAG && !tags.includes(f.filters.tag) ? <option value={f.filters.tag}>{f.filters.tag}</option> : null}
+        </select>
+      ) : null}
+      <label className="sub" htmlFor="base-sort">เรียงตาม</label>
+      <select id="base-sort" className="select" value={f.filters.sort} onChange={(e) => setFilters((x) => ({ ...x, sort: e.target.value as BaseSort }))}>
+        {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </div>
+  );
+
   return (
     <>
       <div className="toolbar">
-        <label className="search" htmlFor="base-q" style={{ flexBasis: 480 }}>
+        <label className="search wide has-filter" htmlFor="base-q">
           <svg viewBox="0 0 24 24"><path d={PATHS.search} /></svg>
           <input id="base-q" type="search" placeholder="ค้นหา เบอร์ / ชื่อแชต / ชื่อลูกค้า" value={f.q} onChange={(e) => setF((x) => ({ ...x, q: e.target.value }))} />
         </label>
-        {busy ? <span className="sub">กำลังโหลด…</span> : null}
+        <FilterButton id="base-filter-btn" count={sheetFilterCount(f.filters)} onClick={() => setSheet(true)} />
+        {busy ? <span className="sub m-hide">กำลังโหลด…</span> : null}
       </div>
-      <div id="base-filters" style={{ display: 'grid', gap: 8 }}>
+      <div id="base-filters" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
         <div className="toolbar">
-          {embedded ? <span className="tag" id="base-fixed-rfm">กลุ่ม: {fixedRfm}</span> : <span className="sub">กลุ่มลูกค้า</span>}
-          {(embedded ? [] : RFM_OPTIONS).map((o) => {
-            const on = f.filters.rfm.includes(o.value);
-            const n = counts ? (counts[o.value] ?? 0) : null;
-            if (!o.value && !on && !n) return null; // ยังไม่จัดกลุ่ม: แสดงเฉพาะเมื่อมีลูกค้า
-            return (
-              <button key={o.value || 'none'} type="button" className={`chip ${on ? 'active' : ''}`} data-rfm={o.value} aria-pressed={on}
-                title={rfmRule(o.value, rfmConfig) || 'ไม่มีจำนวนออเดอร์หรือวันซื้อล่าสุด'} onClick={() => setFilters((x) => toggleRfm(x, o.value))}>
-                <span className="lbl">{o.label}</span>{n !== null ? <span className="count num">{n.toLocaleString('th-TH')}</span> : null}
-              </button>
-            );
-          })}
-          <button
-            type="button" id="base-chat" className={`chip ${f.filters.hasChat ? 'active' : ''}`} aria-pressed={f.filters.hasChat}
-            title="เฉพาะลูกค้าที่ worker ส่งข้อความได้ (ของแบรนด์ที่เลือก)" onClick={() => setFilters((x) => ({ ...x, hasChat: !x.hasChat }))}
-          >
-            ส่งแชตได้
-          </button>
+          {embedded ? <span className="tag" id="base-fixed-rfm">กลุ่ม: {fixedRfm}</span> : <span className="sub m-hide">กลุ่มลูกค้า</span>}
+          <div className="chip-row">
+            {(embedded ? [] : RFM_OPTIONS).map((o) => {
+              const on = f.filters.rfm.includes(o.value);
+              const n = counts ? (counts[o.value] ?? 0) : null;
+              if (!o.value && !on && !n) return null; // ยังไม่จัดกลุ่ม: แสดงเฉพาะเมื่อมีลูกค้า
+              return (
+                <button key={o.value || 'none'} type="button" className={`chip ${on ? 'active' : ''}`} data-rfm={o.value} data-n={n ?? undefined} aria-pressed={on}
+                  title={rfmRule(o.value, rfmConfig) || 'ไม่มีจำนวนออเดอร์หรือวันซื้อล่าสุด'} onClick={() => setFilters((x) => toggleRfm(x, o.value))}>
+                  <span className="lbl">{o.label}</span>{n !== null ? <span className="count num">{n.toLocaleString('th-TH')}</span> : null}
+                </button>
+              );
+            })}
+            <button
+              type="button" id="base-chat" className={`chip ${f.filters.hasChat ? 'active' : ''}`} aria-pressed={f.filters.hasChat}
+              title="เฉพาะลูกค้าที่ worker ส่งข้อความได้ (ของแบรนด์ที่เลือก)" onClick={() => setFilters((x) => ({ ...x, hasChat: !x.hasChat }))}
+            >
+              ส่งแชตได้
+            </button>
+          </div>
         </div>
         <div className="toolbar">
-          <select id="base-dormant" className="select" aria-label="ไม่ได้ซื้อมา" {...selectProps('dormant')}>
-            <option value="">{ANY_LABEL.dormant}</option>
-            {DORMANT_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-          <select id="base-ltv" className="select" aria-label="ยอดซื้อสะสม" {...selectProps('ltv')}>
-            <option value="">{ANY_LABEL.ltv}</option>
-            {LTV_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-          <select id="base-orders" className="select" aria-label="จำนวนออเดอร์" {...selectProps('orders')}>
-            <option value="">{ANY_LABEL.orders}</option>
-            {ORDERS_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-          <select id="base-provider" className="select" aria-label="ช่องทาง" {...selectProps('provider')}>
-            <option value="">{ANY_LABEL.provider}</option>
-            {PROVIDER_OPTIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </select>
-          {isAdmin ? (
-            <select id="base-tag" className="select" aria-label="Tag" {...selectProps('tag')}>
-              <option value="">{ANY_LABEL.tag}</option>
-              <option value={NO_TAG}>{NO_TAG_LABEL}</option>
-              {tags.map((t) => <option key={t} value={t}>{t}</option>)}
-              {f.filters.tag && f.filters.tag !== NO_TAG && !tags.includes(f.filters.tag) ? <option value={f.filters.tag}>{f.filters.tag}</option> : null}
-            </select>
-          ) : null}
-          <label className="sub" htmlFor="base-sort">เรียงตาม</label>
-          <select id="base-sort" className="select" value={f.filters.sort} onChange={(e) => setFilters((x) => ({ ...x, sort: e.target.value as BaseSort }))}>
-            {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <button type="button" className="btn sm" id="base-clear" disabled={!filtered} onClick={() => setFilters(() => EMPTY_FILTERS)}>ล้างตัวกรอง</button>
+          {sheet ? null : fields}
+          <button type="button" className="btn sm m-hide" id="base-clear" disabled={!filtered} onClick={() => setFilters(() => EMPTY_FILTERS)}>ล้างตัวกรอง</button>
           <span className="sub num" id="base-count">{busy ? '' : embedded && total != null ? `ติดต่อได้ตอนนี้ ${total.toLocaleString('th-TH')} คน` : resultCountText(total)}</span>
         </div>
       </div>
       {data.err ? <div className="login-err">{data.err}</div> : null}
-      <div className="card table-wrap">
+      <div className="card table-wrap cards base-cards">
         <table>
           <thead>
             <tr>
-              <th style={{ width: 1 }}>
+              <th className="sel-col" style={{ width: 1 }}>
                 <input
                   ref={headBox} type="checkbox" id="base-sel-page" aria-label="เลือกทุกแถวในหน้านี้" disabled={!rows.length}
                   checked={pageState === 'all' && rows.length > 0} onChange={(e) => setSel((m) => setPageSelected(m, rows, e.target.checked))}
@@ -312,25 +326,25 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
                 const a = baseAction(r, { meId, leads });
                 return (
                   <tr key={r.id} className={sel.has(r.phone) ? 'sel' : undefined}>
-                    <td>
+                    <td className="sel-col">
                       <input type="checkbox" data-sel={r.phone} aria-label={`เลือก ${r.name}`} checked={sel.has(r.phone)} onChange={() => setSel((m) => toggleSelect(m, r))} />
                     </td>
-                    <td>
+                    <td className="c-name">
                       <button className="cust-name" data-pool-open={r.id} onClick={() => openDetail(r)}>{r.name}</button>
                       <div className="sub mono">{r.phone}</div>
                       {r.chat ? <div className="sub">แชต: {r.chat}</div> : null}
                     </td>
-                    <td><ChannelCell r={r} brand={claimBrand(b, r.brands) ?? 'bebeplay'} openJst={openJst} /></td>
-                    <td>
+                    <td className="c-ch"><ChannelCell r={r} brand={claimBrand(b, r.brands) ?? 'bebeplay'} openJst={openJst} /></td>
+                    <td className="c-dorm">
                       <div>{dormantText(r.dormantDays)}</div>
                       {r.ownerTag ? <span className="tag">{r.ownerTag}</span> : null}
                     </td>
-                    <td>{r.segment ? <span className="tag" title={rfmRule(r.segment, rfmConfig)}>{r.segment}</span> : <span className="sub">—</span>}</td>
-                    <td className="r num">{r.ltv == null ? '—' : baht(Math.round(r.ltv))}</td>
-                    <td className="r num">{r.orders ?? '—'}</td>
-                    <td>{r.last ? fmtDate(r.last) : '—'}</td>
-                    <td><BrandTags brands={r.brands} dash /></td>
-                    <td><RowButton a={a} rowId={r.id} onClaim={() => claim(r, a)} onUnclaim={act.confirmUnclaim} /></td>
+                    <td className="c-seg">{r.segment ? <span className="tag" title={rfmRule(r.segment, rfmConfig)}>{r.segment}</span> : <span className="sub">—</span>}</td>
+                    <td className="r num c-ltv">{r.ltv == null ? '—' : baht(Math.round(r.ltv))}</td>
+                    <td className="r num c-orders">{r.orders ?? '—'}</td>
+                    <td className="c-last m-off">{r.last ? fmtDate(r.last) : '—'}</td>
+                    <td className="c-brand m-off"><BrandTags brands={r.brands} dash /></td>
+                    <td className="c-act"><RowButton a={a} rowId={r.id} onClaim={() => claim(r, a)} onUnclaim={act.confirmUnclaim} /></td>
                   </tr>
                 );
               })
@@ -345,6 +359,15 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
         <span className="sub num">{pageRange(f.page, rows.length, total)}</span>
         <button className="btn sm" data-pool="next" disabled={!canNext(f.page, rows.length, total)} onClick={() => setF((x) => ({ ...x, page: x.page + 1 }))}>ถัดไป →</button>
       </div>
+      {sheet ? (
+        <FilterSheet
+          onClose={closeSheet} onClear={() => setFilters((x) => ({ ...EMPTY_FILTERS, rfm: x.rfm, hasChat: x.hasChat }))}
+          canClear={sheetFilterCount(f.filters) > 0 || f.filters.sort !== EMPTY_FILTERS.sort}
+          doneText={busy || total == null ? 'ดูผลลัพธ์' : `ดูลูกค้า ${total.toLocaleString('th-TH')} คน`}
+        >
+          {fields}
+        </FilterSheet>
+      ) : null}
       <SelectionBar
         count={sel.size} max={max} onClear={() => setSel(new Map())} onSend={openSend}
         extra={scope === 'mine' ? (

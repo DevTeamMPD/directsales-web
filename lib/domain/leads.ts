@@ -79,6 +79,13 @@ export function statusCounts(base: ReadonlyArray<Lead>, period: Period, today: s
   return Object.fromEntries(STATUS_CHIPS.map((s) => [s, inRange.filter((l) => matchStatus(l, s, today)).length])) as Record<StatusChip, number>;
 }
 
+/** ตัวเลขบนปุ่ม "ตัวกรอง" ของมือถือ: ช่วงวันที่ + แคมเปญ + เซลล์ เฉพาะช่องที่หน้านั้นมี (ชิปสถานะอยู่บนหน้า · เรียงตามไม่ใช่ตัวกรอง) */
+export function leadFilterCount(
+  f: Pick<UiFilters, 'period' | 'camp' | 'rep'>, has: { camp: boolean; rep: boolean; period?: boolean },
+): number {
+  return [has.period !== false && !!(f.period.from || f.period.to), has.camp && f.camp !== 'all', has.rep && f.rep !== 'all'].filter(Boolean).length;
+}
+
 export type SortKey = UiFilters['sort'];
 
 /** L181-185: due = วันนัดใกล้สุด (ไม่มีนัดไว้ท้าย), spend = ยอดซื้อมากสุด, none = ตามเดิม (sort ของ JS เสถียร) */

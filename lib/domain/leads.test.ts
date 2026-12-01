@@ -3,7 +3,7 @@ import type { Lead } from '@/lib/api/types';
 import { fixturePayload } from '@/lib/fixtures/load';
 import type { Period } from '@/lib/state/reducer';
 import {
-  bills, canUnclaim, canUnclaimAny, releaseInfo, releaseTagShown, chipLabel, CHIP_DOT, claimBlock, contactedIn, dueInfo, filtered, isDnc, lastSeller, leadRfm, mineOrAll,
+  bills, canUnclaim, canUnclaimAny, releaseInfo, releaseTagShown, chipLabel, CHIP_DOT, claimBlock, contactedIn, dueInfo, filtered, isDnc, lastSeller, leadFilterCount, leadRfm, mineOrAll,
   periodOk, releasedByMe, statusCounts, STATUS_CHIPS, total, visible, wonIn, type LeadFilter,
 } from './leads';
 
@@ -188,5 +188,25 @@ describe('leadRfm (กลุ่มลูกค้า + ไม่ซื้อม�
   });
   it('fixture: no purchases = empty', () => {
     expect(leadRfm(lead({ purchases: [] }), today)).toEqual({ segment: null, dormantDays: null });
+  });
+});
+
+describe('leadFilterCount (ตัวเลขบนปุ่ม "ตัวกรอง" ของมือถือ)', () => {
+  const none = { period: { from: '', to: '', key: 'all' } as Period, camp: 'all', rep: 'all' };
+  it('is 0 without a period, campaign or rep filter (status chips and sort do not count)', () => {
+    expect(leadFilterCount(none, { camp: true, rep: true })).toBe(0);
+  });
+  it('counts the period, the campaign and the rep', () => {
+    const f = { period: { from: '2026-11-01', to: '2026-11-30', key: 'm0' } as Period, camp: 'self', rep: 'r1' };
+    expect(leadFilterCount(f, { camp: true, rep: true })).toBe(3);
+  });
+  it('ignores filters whose control the page does not show', () => {
+    const f = { ...none, camp: 'c1', rep: 'r1' };
+    expect(leadFilterCount(f, { camp: false, rep: false })).toBe(0);
+    expect(leadFilterCount(f, { camp: false, rep: true })).toBe(1);
+  });
+  it('a period can be left out (pages that keep the period card on the page)', () => {
+    const f = { ...none, period: { from: '2026-11-04', to: '2026-11-04', key: 'today' } as Period };
+    expect(leadFilterCount(f, { camp: true, rep: true, period: false })).toBe(0);
   });
 });

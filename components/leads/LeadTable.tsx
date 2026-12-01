@@ -26,7 +26,8 @@ import { useLeadRooms } from './useLeadRooms';
 
 /** mode = วิธีจองของแคมเปญที่เลือก (หน้าแคมเปญ); perCamp = มุม "ลูกค้าทุกแคมเปญ" ใช้วิธีจองของแคมเปญของแต่ละลีด;
  *  selectable = คอลัมน์ติ๊กลีดของฉันเพื่อส่งข้อความ (หน้า Direct Sale เท่านั้น);
- *  rfm = คอลัมน์ "กลุ่มลูกค้า" (กลุ่ม RFM + ไม่ซื้อมา N วัน — ค่าเดียวกับหน้าลูกค้าของฉัน, หน้า Direct Sale เท่านั้น) */
+ *  rfm = คอลัมน์ "กลุ่มลูกค้า" (กลุ่ม RFM + ไม่ซื้อมา N วัน — ค่าเดียวกับหน้าลูกค้าของฉัน, หน้า Direct Sale เท่านั้น)
+ *  มือถือ (≤ 760px): 1 ลีด = 1 การ์ด (.cards.lead-cards ใน styles/app.css) — เลขบิล/ร้านค้า (.m-off) ดูใน popup ลูกค้า */
 export interface TableOpts { mode?: ClaimMode; perCamp?: boolean; selectable?: boolean; rfm?: boolean }
 
 interface RowCtx {
@@ -78,7 +79,7 @@ export function LeadTable({ list, opts = {} }: { list: Lead[]; opts?: TableOpts 
   };
   return (
     <>
-      <div className="card table-wrap">
+      <div className="card table-wrap cards lead-cards">
         <table>
           <thead>
             <tr>
@@ -135,7 +136,7 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
           ) : null}
         </td>
       ) : null}
-      <td>
+      <td className="c-name">
         <button className="cust-name" data-act="open" data-id={l.id} onClick={() => act.openCustomer(l.id)}>{l.name}</button>
         <div className="sub mono">{l.phone}</div>
         {myRooms?.length ? (
@@ -148,21 +149,21 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
         )}
       </td>
       {showRfm ? <RfmCell l={l} today={today} config={rfmConfig} /> : null}
-      <td>
+      <td className="c-bills m-off">
         <div className="bills">{bills(l).map((b, i) => <span key={`${b}-${i}`} className="bill">{b}</span>)}</div>
       </td>
-      <td>{l.shop}</td>
-      <td>
+      <td className="c-shop m-off">{l.shop}</td>
+      <td className="c-camp">
         {l.source === 'self'
           ? <span className="tag self">เซลล์ขุดเอง</span>
           : <span className="camp-cell">{campaigns.find((c) => c.id === l.campaignId)?.name || '—'}</span>}
       </td>
-      <td>
+      <td className="c-rep">
         {owner ? <span className="rep-name">{owner}</span> : <span className="sub">ยังไม่มีผู้ดูแล</span>}
         {seller ? <div className="sub">ขายล่าสุด: {repName(reps, seller) || ''}</div> : null}
       </td>
-      <td className="r num">{baht(total(l))}</td>
-      <td>
+      <td className="r num c-total">{baht(total(l))}</td>
+      <td className="c-status">
         <StatusBadge status={l.status} />
         <DueTag callback={l.callback} today={today} />
         {l.owner ? <ReleaseTag dsSince={l.dsSince} status={l.status} today={today} /> : null}
@@ -190,7 +191,7 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
         ) : null}
         <div>{lastNote || '—'}</div>
       </td>
-      <td>
+      <td className="c-act">
         <div className="actions">
           <button className="btn sm primary" data-act="log" data-type={logType} data-id={l.id} onClick={() => act.openLog(l.id, logType)}>
             {l.noCall ? 'บันทึกแชต' : 'บันทึก'}
