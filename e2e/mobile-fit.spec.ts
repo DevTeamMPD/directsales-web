@@ -99,6 +99,43 @@ test('the filter button shows how many filters are on and the sheet clears them'
   await expect(page).toHaveURL(/\/mine$/);
 });
 
+// ปุ่มคัดลอกชื่อข้างชื่อลูกค้า (เฉพาะมือถือ): คัดลอกชื่อแชตไว้ค้นในแอป JST — เซลล์สลับไปแอป JST เอง
+for (const path of ['/leads', '/mine'] as const) {
+  test(`copy-name button on the customer card: ${path}`, async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto(`${APP}${path}`);
+    const row = page.locator('#view tbody tr').first();
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    const btn = row.locator('.copy-name');
+    await expect(btn).toBeVisible();
+    const text = await btn.getAttribute('data-copy');
+    expect(text).toBeTruthy();
+    const m = await btn.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const name = el.parentElement!.querySelector('.cust-name')!.getBoundingClientRect();
+      return {
+        right: r.right,
+        tap: r.height - 2 * parseFloat(getComputedStyle(el, '::after').top), // พื้นที่แตะรวม ::after
+        offLine: Math.abs((r.top + r.bottom) / 2 - (name.top + name.bottom) / 2),
+      };
+    });
+    expect(m.right, 'copy button is off screen').toBeLessThanOrEqual(390);
+    expect(m.tap, 'copy button tap area').toBeGreaterThanOrEqual(44);
+    expect(m.offLine, 'copy button is not on the name line').toBeLessThanOrEqual(4);
+    await btn.click();
+    await expect(page.locator('#toast')).toContainText(`คัดลอก "${text}" แล้ว`);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    await expect(page.locator('#modal-root > *')).toHaveCount(0); // ไม่เปิด popup ลูกค้า
+  });
+}
+
+test('the copy-name button is for phones only', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${APP}/leads`);
+  await expect(page.locator('#view tbody tr').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#view .copy-name').first()).toBeHidden();
+});
+
 test('menu drawer opens and lists every page without scrolling sideways', async ({ page }) => {
   await page.goto(`${APP}/leads`);
   await expect(page.locator('#view tbody tr').first()).toBeVisible({ timeout: 60_000 });

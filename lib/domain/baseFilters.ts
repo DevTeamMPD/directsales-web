@@ -205,5 +205,9 @@ export function roomTitle(r: ChatRoom): string {
 /** ชื่อที่ใช้ค้นหา/คัดลอกตอนกดไอคอนห้อง: ชื่อของห้องนั้นเอง → ชื่อแชตของลูกค้า → ชื่อลูกค้า (ลูกค้าคนเดียวอาจมีหลายห้องที่ชื่อต่างกัน) */
 export const roomSearchName = (room: Pick<ChatRoom, 'name'>, row: { chat: string; name: string }): string => room.name || row.chat || row.name;
 
+/** ชื่อที่ปุ่มคัดลอกข้างชื่อลูกค้า (มือถือ) คัดลอกไว้ค้นในแอป JST: ชื่อของห้องแรกที่มีชื่อ → ชื่อแชตของลูกค้า → ชื่อลูกค้า */
+export const copyNameOf = (row: { chat: string | null; name: string }, rooms?: ReadonlyArray<Pick<ChatRoom, 'name'>>): string =>
+  rooms?.find((r) => r.name)?.name || row.chat || row.name;
+
 /** จำนวนผลลัพธ์ใต้ตัวกรอง */
 export const resultCountText = (total: number | null): string => (total == null ? '' : `พบ ${total.toLocaleString('th-TH')} คน`);

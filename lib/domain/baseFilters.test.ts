@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChatRoom, PoolRow } from '@/lib/api/types';
 import {
   buildFilterJson, DORMANT_PRESETS, EMPTY_FILTERS, filtersFromQuery, filtersToQuery, hasFilters, LTV_PRESETS, matchesFilters, ORDERS_PRESETS,
-  PROVIDER_OPTIONS, resultCountText, RFM_OPTIONS, roomNote, roomOpensMeta, roomSearchName, roomTitle, SORT_OPTIONS, sheetFilterCount, sortBaseRows, tagOptions, toggleRfm, type BaseFilters,
+  PROVIDER_OPTIONS, resultCountText, RFM_OPTIONS, roomNote, roomOpensMeta, roomSearchName, roomTitle, copyNameOf, SORT_OPTIONS, sheetFilterCount, sortBaseRows, tagOptions, toggleRfm, type BaseFilters,
 } from './baseFilters';
 
 const F = (over: Partial<BaseFilters> = {}): BaseFilters => ({ ...EMPTY_FILTERS, ...over });
@@ -145,6 +145,14 @@ describe('room icons', () => {
     expect(roomSearchName(room({ name: 'ชื่อห้องนี้' }), { chat: 'ชื่อแชตลูกค้า', name: 'ลูกค้า' })).toBe('ชื่อห้องนี้');
     expect(roomSearchName(room(), { chat: 'ชื่อแชตลูกค้า', name: 'ลูกค้า' })).toBe('ชื่อแชตลูกค้า');
     expect(roomSearchName(room(), { chat: '', name: 'ลูกค้า' })).toBe('ลูกค้า');
+  });
+  it('copy button next to the customer name = the first named room, then the customer chat name, then the customer name', () => {
+    const row = { chat: 'ชื่อแชตลูกค้า', name: 'ลูกค้า' };
+    expect(copyNameOf(row, [room(), room({ name: 'ห้อง LINE' }), room({ name: 'ห้อง FB' })])).toBe('ห้อง LINE');
+    expect(copyNameOf(row, [room()])).toBe('ชื่อแชตลูกค้า');
+    expect(copyNameOf(row)).toBe('ชื่อแชตลูกค้า');
+    expect(copyNameOf({ chat: '', name: 'ลูกค้า' }, [])).toBe('ลูกค้า');
+    expect(copyNameOf({ chat: null, name: 'ลูกค้า' })).toBe('ลูกค้า');
   });
 });
 

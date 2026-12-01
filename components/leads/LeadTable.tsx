@@ -4,10 +4,11 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 import { SelectionBar } from '@/components/campaigns/SelectionBar';
 import { AiStatusModal } from '@/components/modals/AiStatusModal';
 import { useOutreachMax } from '@/components/campaigns/useOutreachMax';
-import { CallButton, ContactBar, type OpenJst } from '@/components/leads/ContactBar';
+import { CallButton, ContactBar, CopyNameButton, type OpenJst } from '@/components/leads/ContactBar';
 import { SendOutreachModal } from '@/components/modals/SendOutreachModal';
 import { AiTag, DueTag, ReleaseTag, StatusBadge } from '@/components/ui/StatusBadge';
 import type { Campaign, ChatRoom, ClaimMode, Lead, Rep } from '@/lib/api/types';
+import { copyNameOf } from '@/lib/domain/baseFilters';
 import { pageBrand } from '@/lib/domain/brand';
 import { bills, lastSeller, leadRfm, repName, total } from '@/lib/domain/leads';
 import { dormantText } from '@/lib/domain/pool';
@@ -137,7 +138,10 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
         </td>
       ) : null}
       <td className="c-name">
-        <button className="cust-name" data-act="open" data-id={l.id} onClick={() => act.openCustomer(l.id)}>{l.name}</button>
+        <span className="name-line">
+          <button className="cust-name" data-act="open" data-id={l.id} onClick={() => act.openCustomer(l.id)}>{l.name}</button>
+          <CopyNameButton text={copyNameOf({ chat: l.chatName, name: l.name }, myRooms)} />
+        </span>
         <div className="sub mono">{l.phone}</div>
         {myRooms?.length ? (
           <span className="ch-bar mini">
