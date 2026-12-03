@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PoolDetailModal } from '@/components/modals/PoolDetailModal';
 import { SendOutreachModal } from '@/components/modals/SendOutreachModal';
+import { CopyNameButton } from '@/components/leads/ContactBar';
 import { useJst } from '@/components/leads/useJst';
 import { useLeadActions } from '@/components/leads/useLeadActions';
 import { FilterButton, FilterSheet } from '@/components/ui/FilterSheet';
@@ -14,7 +15,7 @@ import type { PoolRow } from '@/lib/api/types';
 import { PAGE, PATHS, type Brand } from '@/lib/constants';
 import { pageBrand } from '@/lib/domain/brand';
 import {
-  ANY_LABEL, buildFilterJson, DORMANT_PRESETS, EMPTY_FILTERS, filtersFromQuery, filtersToQuery, hasFilters, LTV_PRESETS, NO_TAG, NO_TAG_LABEL,
+  ANY_LABEL, buildFilterJson, copyNameOf, DORMANT_PRESETS, EMPTY_FILTERS, filtersFromQuery, filtersToQuery, hasFilters, LTV_PRESETS, NO_TAG, NO_TAG_LABEL,
   ORDERS_PRESETS, PROVIDER_OPTIONS, resultCountText, RFM_OPTIONS, sheetFilterCount, SORT_OPTIONS, tagOptions, toggleRfm, type BaseFilters, type BaseSort,
 } from '@/lib/domain/baseFilters';
 import {
@@ -330,7 +331,10 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
                       <input type="checkbox" data-sel={r.phone} aria-label={`เลือก ${r.name}`} checked={sel.has(r.phone)} onChange={() => setSel((m) => toggleSelect(m, r))} />
                     </td>
                     <td className="c-name">
-                      <button className="cust-name" data-pool-open={r.id} onClick={() => openDetail(r)}>{r.name}</button>
+                      <span className="name-line">
+                        <button className="cust-name" data-pool-open={r.id} onClick={() => openDetail(r)}>{r.name}</button>
+                        <CopyNameButton text={copyNameOf(r, r.chatRooms)} />
+                      </span>
                       <div className="sub mono">{r.phone}</div>
                       {r.chat ? <div className="sub">แชต: {r.chat}</div> : null}
                     </td>

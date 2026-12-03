@@ -153,6 +153,10 @@ tbody tr:hover td { background: var(--surface-2); }
 th.r, td.r { text-align: right; }
 .cust-name { font-weight: 600; color: var(--fg); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .cust-name:hover { color: var(--accent-strong); text-decoration: underline; }
+/* phone cards only (see .cards .copy-name) */
+.copy-name { display: none; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.copy-name svg { fill: currentColor; }
+.copy-name:active { background: var(--accent-soft); color: var(--accent-strong); }
 .sub { color: var(--muted); font-size: 12.5px; }
 .bills { display: flex; flex-wrap: wrap; gap: 4px; max-width: 220px; }
 .bill { font-family: var(--mono); font-size: 12px; background: var(--fill); border-radius: var(--radius-sm); padding: 0 6px; }
@@ -538,6 +542,11 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .cards td.sel-col { grid-column: 1; grid-row: 1 / span 3; width: 34px; padding-top: 1px; }
   .cards td.m-off { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cards .cust-name { font-size: 15px; line-height: 1.4; }
+  /* copy the name for the JST app's search box: 30px icon, 44px tap area */
+  .cards .name-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .cards .name-line .cust-name { min-width: 0; overflow-wrap: anywhere; }
+  .cards .copy-name { position: relative; display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; margin: -5px 0; }
+  .cards .copy-name::after { content: ""; position: absolute; inset: -7px; }
   .cards .ch-bar.mini.ch-cell { width: auto; }
   .cards td.c-act { align-self: center; }
   .cards td.c-act .btn { white-space: nowrap; }
@@ -563,7 +572,7 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .base-cards tbody tr { grid-template-columns: auto auto auto minmax(0, 1fr) max-content; }
   /* name on its own line (the group tag sits in the card's top-right corner), then phone · chat name on one line */
   .base-cards td.c-name { grid-column: 2 / -1; grid-row: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); }
-  .base-cards td.c-name .cust-name { grid-column: 1 / -1; justify-self: start; padding-right: 112px; }
+  .base-cards td.c-name .name-line { grid-column: 1 / -1; justify-self: start; padding-right: 112px; }
   .base-cards td.c-name .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .base-cards td.c-name .sub + .sub::before { content: "·"; margin: 0 6px; }
   .base-cards td.c-seg { position: absolute; top: 12px; right: 14px; }

@@ -28,6 +28,31 @@ export function CallButton({ phone }: { phone: string }) {
   );
 }
 
+/**
+ * ปุ่มคัดลอกชื่อข้างชื่อลูกค้า (แสดงเฉพาะมือถือ): เซลล์สลับไปแอป JST แล้ววางในช่องค้นหาเอง
+ * ไม่มีข้อความในปุ่ม — innerText ของช่องชื่อคงเดิม (e2e เทียบกับ prototype)
+ */
+export function CopyNameButton({ text }: { text: string }) {
+  const { toast } = useActions();
+  const failed = () => toast(`คัดลอกไม่ได้ · ค้นใน JST ด้วย: ${text}`);
+  return (
+    <button
+      type="button"
+      className="copy-name"
+      data-copy={text}
+      title={`คัดลอกชื่อ ${text}`}
+      aria-label={`คัดลอกชื่อ ${text}`}
+      onClick={() => {
+        const c = navigator.clipboard;
+        if (!c) failed();
+        else c.writeText(text).then(() => toast(`คัดลอก "${text}" แล้ว · วางในช่องค้นหาของ JST`), failed);
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={PATHS.copy} /></svg>
+    </button>
+  );
+}
+
 function ChatButton({ x, c, size, openJst }: { x: JstSource; c: NormChannel; size: number; openJst: OpenJst }) {
   return (
     <button type="button" className="ch-btn" data-act="jst" data-t={JSON.stringify(jstTarget(x, c))} title={chatTitle(c)} aria-label={chatAria(c)} onClick={() => openJst(jstTarget(x, c))}>
