@@ -42,13 +42,14 @@ export function validateNlLog(f: NlLogForm, today: string): { msg: string; field
   return null;
 }
 
-/** ฟอร์ม → อาร์กิวเมนต์ dsales_new_lead_log (ข้อมูลปิดการขายส่งเฉพาะสถานะ won) */
+/** ฟอร์ม → อาร์กิวเมนต์ dsales_new_lead_log (ข้อมูลปิดการขายส่งเฉพาะสถานะ won · ช่องบิลว่าง = null ให้ DB คงบิลเดิมของห้องที่ won แล้ว) */
 export function buildNlLog(f: NlLogForm, msId: string): NewLeadLogInput {
   const won = f.status === 'won';
+  const bills = won ? splitBills(f.bills) : [];
   return {
     msId, type: f.type, result: f.result, note: f.note.trim(), status: f.status,
     callback: f.status === 'callback' ? f.callback : null, interest: f.interest.trim(),
-    bills: won ? splitBills(f.bills) : [], amount: won && f.amount.trim() ? Number(f.amount) : null, closedAt: won ? f.closed || null : null,
+    bills: won && !bills.length ? null : bills, amount: won && f.amount.trim() ? Number(f.amount) : null, closedAt: won ? f.closed || null : null,
   };
 }
 
@@ -69,7 +70,7 @@ export const NL_SKIP_TEXT: Readonly<Record<NewLeadSendSkip, string>> = {
   window_closed: 'เลยกรอบส่งของ Meta',
 };
 export const nlSkipText = (s: string | null | undefined): string =>
-  s && Object.prototype.hasOwnProperty.call(NL_SKIP_TEXT, s) ? NL_SKIP_TEXT[s as NewLeadSendSkip] : s || '';
+  s && Object.prototype.hasOwnProperty.call(NL_SKIP_TEXT, s) ? NL_SKIP_TEXT[s as NewLeadSendSkip] : s ? 'ส่งไม่ได้' : '';
 export const splitNlPreview = (rows: ReadonlyArray<NewLeadPreviewRow>): { send: NewLeadPreviewRow[]; skip: NewLeadPreviewRow[] } =>
   ({ send: rows.filter((r) => !r.skip), skip: rows.filter((r) => !!r.skip) });
 export function nlSendDoneText(r: Pick<NewLeadSendResult, 'queued' | 'skipped'>): string {
@@ -155,11 +156,11 @@ export function demoNewLeadHistory(logs: ReadonlyArray<NewLeadDemoLogJson>, msId
 
 /**
  * ตัวอย่างก่อนส่งแบบ dsales_new_lead_send_plan (ไม่มี no_room: ห้องตัวอย่างมีห้องแชตทุกห้อง)
- * "ตอนนี้" = เที่ยงของวันนี้ของ fixture (เวลาอ้างอิงเดียวกับ fixtureNewLeads) · any = หัวหน้าที่ไม่ได้ดูในมุมมองเซลล์
+ * "ตอนนี้" = เที่ยงของวันนี้ของ fixture (เวลาอ้างอิงเดียวกับ fixtureNewLeads) · any = หัวหน้าที่ไม่ได้ดูในมุมมองเซลล์ · admin = ผู้ใช้เป็นหัวหน้า
  */
 export function demoNewLeadPreview(
   rows: ReadonlyArray<NewLeadRowJson>, ids: ReadonlyArray<string>,
-  o: { template: Template | null; text: string; actor: string; any: boolean; today: string; windowHours?: number },
+  o: { template: Template | null; text: string; actor: string; any: boolean; admin: boolean; today: string; windowHours?: number },
 ): NewLeadPreviewRow[] {
   const body = o.text.trim() || o.template?.body || '';
   const now = Date.parse(`${o.today}T12:00:00+07:00`);
@@ -173,6 +174,13 @@ export function demoNewLeadPreview(
     else if (o.template && r.brand !== o.template.brand) skip = 'wrong_brand';
     else if (r.queued) skip = 'already_queued';
     else if ((r.channel === 'Facebook' || r.channel === 'Instagram') && Date.parse(r.last_customer_at) < now - win) skip = 'window_closed';
+    // ห้องที่ไม่มีสิทธิ์เห็น: คืนแค่ ms_id + skip (เซลล์ได้ not_owner แทน not_found — ไม่บอกว่าห้องมีอยู่หรือไม่)
+    if (!o.any && (skip === 'not_found' || skip === 'not_owner')) {
+      return {
+        ms_id: Number(id), name: null, brand: null, page: null, provider: null, chat_name: null, message: null,
+        skip: skip === 'not_found' && o.admin ? 'not_found' : 'not_owner',
+      };
+    }
     return {
       ms_id: Number(id), name: r?.name ?? null, brand: r?.brand ?? null, page: r?.page ?? null, provider: r?.channel ?? null, chat_name: r?.name ?? null,
       message: r && !skip ? renderTemplate(body, { name: r.name, shop: r.page, ad: r.ad_title }).text : null, skip,

@@ -144,10 +144,13 @@ export async function getNewLeadCounts(owner: string, brand: string | null): Pro
   const rows = await call<NewLeadCountsJson[]>('dsales_new_leads_counts', { p_owner: owner, p_brand: brand || null });
   return rows?.[0] ?? null;
 }
-/** บันทึกการติดต่อของห้องลูกค้าใหม่ (ไม่ใช่ dsales_log — ไม่เข้า Direct Sale / ค่าคอม) · closedAt null = วันนี้ (เวลาไทย) ฝั่ง SQL */
+/**
+ * บันทึกการติดต่อของห้องลูกค้าใหม่ (ไม่ใช่ dsales_log — ไม่เข้า Direct Sale / ค่าคอม) · closedAt null = วันนี้ (เวลาไทย) ฝั่ง SQL
+ * บันทึกซ้ำบนห้องที่ won แล้ว: bills / closedAt / amount ที่เป็น null = คงค่าเดิม
+ */
 export interface NewLeadLogInput {
   msId: string; type: ContactType; result: string; note: string; status: LeadStatus;
-  callback: string | null; interest: string; bills: string[]; amount: number | null; closedAt: string | null;
+  callback: string | null; interest: string; bills: string[] | null; amount: number | null; closedAt: string | null;
 }
 /** forUser = หัวหน้าบันทึกในนามเซลล์คนนั้น (view-as) */
 export const logNewLead = (x: NewLeadLogInput, forUser?: string | null) =>

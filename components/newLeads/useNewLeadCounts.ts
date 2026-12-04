@@ -12,7 +12,7 @@ import { useActions, useAppState } from '@/lib/state/AppProvider';
  * - โหมด fixture: นับจาก state.newLeadsDemo แบบเดียวกับรายการ (demoNewLeads)
  */
 export function useNewLeadCounts(owner: string | null, brand: string | null): NewLeadCounts | null {
-  const { live, meId, newLeadsDemo } = useAppState();
+  const { live, meId, newLeadsDemo, today } = useAppState();
   const { handleAuthError } = useActions();
   const key = `${owner ?? ''}|${brand ?? ''}`;
   const [got, setGot] = useState<{ key: string; counts: NewLeadCounts } | null>(null);
@@ -34,8 +34,8 @@ export function useNewLeadCounts(owner: string | null, brand: string | null): Ne
   }, [live, owner, brand, key, handleAuthError]);
 
   const demo = useMemo(
-    () => (live || owner === null ? null : demoNewLeads(newLeadsDemo ?? [], { owner, meId, brand, window: '', q: '', page: 0 }).counts),
-    [live, owner, brand, meId, newLeadsDemo],
+    () => (live || owner === null ? null : demoNewLeads(newLeadsDemo ?? [], { owner, meId, brand, window: '', today, q: '', page: 0 }).counts),
+    [live, owner, brand, meId, today, newLeadsDemo],
   );
   if (owner === null) return null;
   return live ? (got?.key === key ? got.counts : null) : demo;

@@ -152,7 +152,7 @@ describe('demoNewLeads (โหมด fixture)', () => {
     row({ ms_id: 4, owner_id: null, channel: 'Line', win: 'none', hours_left: null, last_customer_at: '2026-10-25T10:00:00+07:00', name: 'ง', brand: 'hosttail' }),
     row({ ms_id: 5, owner_id: null, win: 'expired', hours_left: -30, last_customer_at: '2026-10-26T10:00:00+07:00', name: 'จ' }),
   ];
-  const base = { meId: 'r4', brand: null, window: '', q: '', page: 0 };
+  const base = { meId: 'r4', brand: null, window: '', today: '2026-11-04', q: '', page: 0 };
   it('me = own rows, sorted by time left', () => {
     expect(demoNewLeads(rows, { ...base, owner: 'me' }).rows.map((r) => r.msId)).toEqual(['2', '1']);
   });

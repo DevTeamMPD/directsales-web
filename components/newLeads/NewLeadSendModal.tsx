@@ -116,7 +116,7 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
 
   const preview = useMemo<NewLeadPreviewRow[] | null>(() => {
     if (!previewKey) return null;
-    if (!live) return demoNewLeadPreview(newLeadsDemo ?? [], ids, { template, text: textKey, actor: actorId, any: isAdmin && !forUser, today });
+    if (!live) return demoNewLeadPreview(newLeadsDemo ?? [], ids, { template, text: textKey, actor: actorId, any: isAdmin && !forUser, admin: isAdmin, today });
     return livePreview?.key === previewKey ? livePreview.rows : null;
   }, [live, previewKey, newLeadsDemo, ids, template, textKey, actorId, isAdmin, forUser, today, livePreview]);
   const { send, skip } = splitNlPreview(preview ?? []);

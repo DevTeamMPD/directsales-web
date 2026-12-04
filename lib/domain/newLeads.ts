@@ -170,26 +170,25 @@ export function compareNewLeads(a: NewLead, b: NewLead): number {
  */
 export function demoNewLeads(
   rows: ReadonlyArray<NewLeadRowJson>,
-  f: { owner: string; meId: string; brand: string | null; window: string; stage?: string; follow?: string; today?: string; q: string; page: number },
+  f: { owner: string; meId: string; brand: string | null; window: string; stage?: string; follow?: string; today: string; q: string; page: number },
 ): { rows: NewLead[]; total: number; counts: NewLeadCounts } {
   const owner = f.owner === 'me' ? f.meId : f.owner;
   const q = f.q.trim().toLowerCase();
   const st = f.stage?.trim().toLowerCase() ?? '';
   const fl = f.follow?.trim().toLowerCase() ?? '';
-  const today = f.today ?? '';
   const scoped = rows.map(mapNewLead).filter((l) => l.followStatus !== 'won'
     && (owner === 'all' || (owner === 'none' ? l.ownerId === null : l.ownerId === owner)) && (!f.brand || l.brand === f.brand));
   const open = scoped.filter((l) => !isClosedFollow(l.followStatus));
   const counts: NewLeadCounts = {
     total: scoped.length, urgent: open.filter((l) => l.win === 'urgent').length, expired: open.filter((l) => l.win === 'expired').length,
     hot: scoped.filter((l) => l.stage === 'hot').length, todo: scoped.filter((l) => l.followStatus === 'new').length,
-    today: scoped.filter((l) => isDueToday(l, today)).length,
+    today: scoped.filter((l) => isDueToday(l, f.today)).length,
   };
   const hit = scoped.filter((l) =>
     // stage / follow ไม่สนตัวพิมพ์ · none = ยังไม่มีสถานะ (RPC ตอบ invalid_* กับค่าอื่น — ที่นี่ค่าอื่นไม่ตรงแถวไหน)
     (!f.window || (l.win === f.window && !isClosedFollow(l.followStatus)))
     && (!st || (st === 'none' ? l.stage === null : l.stage === st))
-    && (!fl || (fl === 'todo' && l.followStatus === 'new') || (fl === 'today' && isDueToday(l, today)) || (fl === 'closed' && isClosedFollow(l.followStatus)))
+    && (!fl || (fl === 'todo' && l.followStatus === 'new') || (fl === 'today' && isDueToday(l, f.today)) || (fl === 'closed' && isClosedFollow(l.followStatus)))
     && (!q || l.chatName.toLowerCase().includes(q)),
   ).sort(compareNewLeads);
   return { rows: hit.slice(f.page * PAGE, (f.page + 1) * PAGE), total: hit.length, counts };

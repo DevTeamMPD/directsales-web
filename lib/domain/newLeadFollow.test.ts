@@ -4,7 +4,7 @@ import {
   buildNlLog, demoNewLeadHistory, demoNewLeadLog, demoNewLeadPreview, demoNewLeadSend, demoNowIso, initialNlLogForm, lastContactText, mapNlLog,
   NL_STATUS_OPTIONS, nlDefaultBrand, nlLogDoneText, nlPageCheck, nlSendDoneText, nlSetPage, nlSkipText, nlToggle, nlWho, splitNlPreview, validateNlLog,
 } from './newLeadFollow';
-import { mapNewLead } from './newLeads';
+import { isDueToday, mapNewLead } from './newLeads';
 
 const today = '2026-11-04';
 const at = (hoursAgo: number) => new Date(Date.parse(`${today}T12:00:00+07:00`) - hoursAgo * 3600_000).toISOString();
@@ -40,7 +40,15 @@ describe('log form (popup บันทึกของลูกค้าใหม
     expect(validateNlLog({ ...f, status: 'won' }, today)).toBeNull(); // บิล/ยอดไม่บังคับ
     expect(validateNlLog({ ...f, status: 'unreachable' }, today)).toBeNull();
   });
-  it('builds the RPC input: won keeps bills / amount / date, other statuses send none', () => {
+  it('validation edge cases: non-numeric amount, zero amount, callback today, old callback ignored off-callback', () => {
+    const f = initialNlLogForm(mapNewLead(row({})), 'chat', today);
+    expect(validateNlLog({ ...f, status: 'won', amount: 'abc' }, today)).toEqual({ msg: 'ยอดที่ปิดได้ต้องเป็นตัวเลขไม่ติดลบ', field: 'amount' });
+    expect(validateNlLog({ ...f, status: 'won', amount: '0' }, today)).toBeNull();
+    expect(validateNlLog({ ...f, status: 'callback', callback: today }, today)).toBeNull();
+    expect(validateNlLog({ ...f, status: 'following', callback: '2026-11-01' }, today)).toBeNull();
+    expect(isDueToday(mapNewLead(row({ follow_status: 'callback', callback_date: '2026-11-01' })), '')).toBe(false);
+  });
+  it('builds the RPC input: won keeps bills / amount / date (empty bills = null keeps the old ones), other statuses send none', () => {
     const f = initialNlLogForm(mapNewLead(row({})), 'call', today);
     expect(buildNlLog({ ...f, status: 'won', bills: '312345, 312399', amount: '1290', note: ' โอนแล้ว ' }, '990001')).toEqual({
       msId: '990001', type: 'call', result: 'คุยแล้ว', note: 'โอนแล้ว', status: 'won', callback: null, interest: '',
@@ -49,7 +57,9 @@ describe('log form (popup บันทึกของลูกค้าใหม
     expect(buildNlLog({ ...f, status: 'callback', callback: '2026-11-06', bills: '9', amount: '5' }, '1')).toMatchObject({
       status: 'callback', callback: '2026-11-06', bills: [], amount: null, closedAt: null,
     });
-    expect(buildNlLog({ ...f, status: 'won' }, '1')).toMatchObject({ bills: [], amount: null, closedAt: today });
+    expect(buildNlLog({ ...f, status: 'won' }, '1')).toMatchObject({ bills: null, amount: null, closedAt: today });
+    expect(buildNlLog({ ...f, status: 'won', bills: ' , ' }, '1').bills).toBeNull();
+    expect(buildNlLog({ ...f, status: 'won', closed: '' }, '1').closedAt).toBeNull();
     expect(nlLogDoneText('won')).toBe('ปิดการขายแล้ว ห้องนี้ออกจากรายการลูกค้าใหม่');
     expect(nlLogDoneText('following')).toBe('บันทึกแล้ว');
   });
@@ -68,7 +78,7 @@ describe('send preview (โหมด fixture แบบเดียวกับ d
     row({ ms_id: 5, name: 'Ton', owner_id: 'r1', brand: 'hosttail', page: 'Host Tail' }),
     row({ ms_id: 6, name: 'Ploy', follow_status: 'won' }),
   ];
-  const opt = { template: tpl(), text: '', actor: 'r4', any: false, today };
+  const opt = { template: tpl(), text: '', actor: 'r4', any: false, admin: true, today };
   it('skip reasons in RPC order, sendable rooms first then by ms_id, messages rendered', () => {
     const p = demoNewLeadPreview(rows, ['1', '2', '3', '4', '5', '6', '9', '1'], opt);
     expect(p.map((r) => [String(r.ms_id), r.skip])).toEqual([
@@ -77,14 +87,25 @@ describe('send preview (โหมด fixture แบบเดียวกับ d
     expect(p[0].message).toBe('สวัสดี แพรวา Bebeplayofficial VDO3');
     expect(p[1].message).toBe('สวัสดี แม่ข้าวปั้น Bebeplayofficial ');
     expect(p.filter((r) => r.skip).every((r) => r.message === null)).toBe(true);
+    expect(p.find((r) => r.ms_id === 5)).toEqual({
+      ms_id: 5, name: null, brand: null, page: null, provider: null, chat_name: null, message: null, skip: 'not_owner',
+    });
     expect(splitNlPreview(p)).toMatchObject({ send: [{ ms_id: 1 }, { ms_id: 4 }] });
+  });
+  it("sales reps can't see other reps' rooms: unknown room = not_owner, not-owned room shows only ms_id + skip", () => {
+    const p = demoNewLeadPreview(rows, ['5', '9'], { ...opt, admin: false });
+    expect(p.map((r) => [r.ms_id, r.skip])).toEqual([[5, 'not_owner'], [9, 'not_owner']]);
+    expect(p[0].name).toBeNull();
+    expect(p[0].brand).toBeNull();
+    expect(demoNewLeadPreview(rows, ['9'], { ...opt, any: true })[0].skip).toBe('not_found');
   });
   it('typed text wins over the template; wrong brand only with a template; admin may send to any room', () => {
     expect(demoNewLeadPreview(rows, ['5'], { ...opt, any: true })[0].skip).toBe('wrong_brand');
     expect(demoNewLeadPreview(rows, ['5'], { ...opt, any: true, template: null, text: 'ทดสอบ {ชื่อ}' })[0]).toMatchObject({ skip: null, message: 'ทดสอบ Ton' });
     expect(demoNewLeadPreview(rows, ['2'], { ...opt, windowHours: 168 })[0].skip).toBeNull();
     expect(nlSkipText('window_closed')).toBe('เลยกรอบส่งของ Meta');
-    expect(nlSkipText('weird')).toBe('weird');
+    expect(nlSkipText('weird')).toBe('ส่งไม่ได้');
+    expect(nlSkipText(null)).toBe('');
   });
   it('send marks the rooms queued and reports the skipped ones', () => {
     const p = demoNewLeadPreview(rows, ['1', '2', '3'], opt);

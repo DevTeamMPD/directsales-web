@@ -33,7 +33,7 @@ import { useNewLeadCounts } from './useNewLeadCounts';
  * - shared = จำนวนที่ MineTabs โหลดไว้แล้ว (ตัวเลขบนแท็บ) ของ owner เริ่มต้น — owner เดียวกันใช้ชุดนั้น ไม่โหลดซ้ำ
  */
 export function NewLeadsPanel({ shared }: { shared: { owner: string; counts: NewLeadCounts | null } }) {
-  const { live, isAdmin, reps, meId, brand: scopeBrand, newLeadsDemo } = useAppState();
+  const { live, isAdmin, reps, meId, brand: scopeBrand, newLeadsDemo, today } = useAppState();
   const { forUser } = useActor();
   const { handleAuthError } = useActions();
   const b = pageBrand(scopeBrand);
@@ -96,8 +96,8 @@ export function NewLeadsPanel({ shared }: { shared: { owner: string; counts: New
   }, [live, owner, b, win, stage, qKey, page, handleAuthError]);
 
   const demo = useMemo(
-    () => (live ? null : demoNewLeads(newLeadsDemo ?? [], { owner, meId, brand: b || null, window: win, stage, q: qKey, page })),
-    [live, newLeadsDemo, owner, meId, b, win, stage, qKey, page],
+    () => (live ? null : demoNewLeads(newLeadsDemo ?? [], { owner, meId, brand: b || null, window: win, stage, today, q: qKey, page })),
+    [live, newLeadsDemo, owner, meId, b, win, stage, today, qKey, page],
   );
   const rows = demo ? demo.rows : data.rows;
   const total = demo ? demo.total : data.total;
