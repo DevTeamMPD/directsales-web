@@ -6,12 +6,13 @@ import { demoNewLeads, mapNewLeadCounts, type NewLeadCounts } from '@/lib/domain
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 
 /**
- * จำนวนลูกค้าใหม่ ทั้งหมด / เร่งด่วน / หลุดกรอบ (dsales_new_leads_counts) ของ owner + แบรนด์ — ใช้กับชิปในแผงและตัวเลขบนแท็บ
- * - owner null = ไม่โหลด (คืน null) · โหลด 1 ครั้งต่อ owner/แบรนด์ที่เปลี่ยน
- * - ผลผูกกับ key ของ owner/แบรนด์ที่ขอ: ระหว่างรอผลใหม่ (หรือโหลดไม่ได้) คืน null ไม่แสดงตัวเลขของ owner/แบรนด์เดิม
- * - โหมด fixture: นับจาก state.newLeadsDemo แบบเดียวกับรายการ (demoNewLeads)
+ * จำนวนลูกค้าใหม่ ทั้งหมด / เร่งด่วน / หลุดกรอบ / Hot / ยังไม่ได้ตาม / นัดวันนี้ (dsales_new_leads_counts) ของ owner + แบรนด์
+ * - owner null = ไม่โหลด (คืน null) · โหลดใหม่เมื่อ owner/แบรนด์เปลี่ยน หรือ version เพิ่ม (หลังบันทึก/ส่งข้อความ)
+ * - ผลผูกกับ key ของ owner/แบรนด์ที่ขอ: ระหว่างรอผลของ owner/แบรนด์ใหม่ (หรือโหลดไม่ได้) คืน null
+ *   (version เพิ่มอย่างเดียว = คงตัวเลขเดิมไว้จนผลใหม่มา)
+ * - โหมด fixture: นับจาก state.newLeadsDemo แบบเดียวกับรายการ (demoNewLeads) วันนี้ = state.today
  */
-export function useNewLeadCounts(owner: string | null, brand: string | null): NewLeadCounts | null {
+export function useNewLeadCounts(owner: string | null, brand: string | null, version = 0): NewLeadCounts | null {
   const { live, meId, newLeadsDemo, today } = useAppState();
   const { handleAuthError } = useActions();
   const key = `${owner ?? ''}|${brand ?? ''}`;
@@ -31,7 +32,7 @@ export function useNewLeadCounts(owner: string | null, brand: string | null): Ne
     return () => {
       alive = false;
     };
-  }, [live, owner, brand, key, handleAuthError]);
+  }, [live, owner, brand, key, version, handleAuthError]);
 
   const demo = useMemo(
     () => (live || owner === null ? null : demoNewLeads(newLeadsDemo ?? [], { owner, meId, brand, window: '', today, q: '', page: 0 }).counts),

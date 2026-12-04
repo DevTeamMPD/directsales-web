@@ -1,6 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
+import { useCallback, useState } from 'react';
 import { BasePage } from '@/components/campaigns/BasePage';
 import { pageBrand } from '@/lib/domain/brand';
 import { mineTabFromSearch, mineTabSearch, ownerParam, type MineTab } from '@/lib/domain/newLeads';
@@ -21,7 +22,10 @@ export function MineTabs() {
   const { forUser } = useActor();
   const b = pageBrand(brand);
   const owner = ownerParam({ isAdmin, forUser, pick: '' });
-  const counts = useNewLeadCounts(owner, b || null);
+  // version: เพิ่มหลังบันทึก/ส่งข้อความในแท็บลูกค้าใหม่ → โหลดรายการ + ตัวเลข (แท็บ/ชิป) ใหม่
+  const [version, setVersion] = useState(0);
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
+  const counts = useNewLeadCounts(owner, b || null, version);
   const urgent = counts?.urgent ?? 0;
   const go = (t: MineTab) => {
     if (t === tab) return;
@@ -38,7 +42,7 @@ export function MineTabs() {
           {urgent > 0 ? <span className="tab-badge num" id="mine-new-urgent" title={`เร่งด่วน ${urgent.toLocaleString('th-TH')} คน`}>{urgent.toLocaleString('th-TH')}</span> : null}
         </button>
       </div>
-      {tab === 'new' ? <NewLeadsPanel shared={{ owner, counts }} /> : <BasePage scope="mine" />}
+      {tab === 'new' ? <NewLeadsPanel shared={{ owner, counts, version, bump }} /> : <BasePage scope="mine" />}
     </>
   );
 }
