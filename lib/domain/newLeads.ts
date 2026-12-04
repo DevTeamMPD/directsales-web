@@ -1,4 +1,4 @@
-import type { NewLeadCountsJson, NewLeadRowJson, NewLeadWindow, Rep } from '@/lib/api/types';
+import type { NewLeadCountsJson, NewLeadRowJson, NewLeadStage, NewLeadWindow, Rep } from '@/lib/api/types';
 import { PAGE, type Platform } from '@/lib/constants';
 import { localStamp } from '@/lib/format';
 
@@ -8,14 +8,18 @@ import { localStamp } from '@/lib/format';
 /**
  * name = ชื่อที่แสดง ("ไม่ระบุชื่อ" เมื่อห้องไม่มีชื่อ) · chatName = ชื่อแชตจริง ('' = ไม่มี; ใช้คัดลอก/ค้นหา)
  * lastAt = เวลาไทย 'YYYY-MM-DDTHH:MM' (localStamp) · lastMs = epoch ms ของ last_customer_at ใช้เรียงให้ตรงกับ SQL
+ * stage / stageTag = สถานะดีลจาก tag ห้อง hot_* / warm_* / cold_* (dsales_deal_stage) — ไม่เกี่ยวกับกลุ่ม RFM Hot/Warm/Cold
  */
 export interface NewLead {
   msId: string; channel: string; platform: Platform; page: string; brand: string | null; name: string; chatName: string;
   ownerTag: string | null; ownerId: string | null; lastAt: string; lastMs: number; lastText: string; postId: string | null; adTitle: string | null;
+  stage: NewLeadStage | null; stageTag: string | null;
   win: NewLeadWindow; hoursLeft: number | null; silentDays: number;
 }
-export interface NewLeadCounts { total: number; urgent: number; expired: number }
+export interface NewLeadCounts { total: number; urgent: number; expired: number; hot: number }
 export type NewLeadWindowFilter = '' | 'urgent' | 'expired';
+/** p_stage ของ RPC: '' = ทุกสถานะ · none = ยังไม่มีสถานะดีล */
+export type NewLeadStageFilter = '' | NewLeadStage | 'none';
 export type MineTab = 'old' | 'new';
 
 /** iim_sessions.channel → ไอคอนช่องทาง */
@@ -23,11 +27,31 @@ const CHANNEL_PLATFORM: Readonly<Record<string, Platform>> = {
   Facebook: 'facebook', Instagram: 'instagram', Line: 'line', TikTok: 'tiktok', WebChat: 'website', Shopee: 'shopee', Lazada: 'lazada',
 };
 
-export const WINDOW_CHIPS: ReadonlyArray<{ value: NewLeadWindowFilter; label: string; count: keyof NewLeadCounts }> = [
+export const WINDOW_CHIPS: ReadonlyArray<{ value: NewLeadWindowFilter; label: string; count: Exclude<keyof NewLeadCounts, 'hot'> }> = [
   { value: '', label: 'ทั้งหมด', count: 'total' },
   { value: 'urgent', label: 'เร่งด่วน', count: 'urgent' },
   { value: 'expired', label: 'หลุดกรอบ', count: 'expired' },
 ];
+
+/** คำสั้นบนป้ายสถานะดีล (สีของป้ายแยกจากชิป RFM — .stage-pill ใน app.css) */
+export const STAGE_WORD: Readonly<Record<NewLeadStage, string>> = { hot: 'Hot', warm: 'Warm', cold: 'Cold' };
+/** ตัวเลือกตัวกรองสถานะดีล (แถวตัวกรอง / แผ่นตัวกรอง) — หน้าเว็บแสดงเป็น "สถานะดีล: <label>" ไม่ให้ปนกับกลุ่ม RFM */
+export const STAGE_OPTIONS: ReadonlyArray<{ value: NewLeadStageFilter; label: string }> = [
+  { value: '', label: 'ทั้งหมด' }, { value: 'hot', label: 'Hot' }, { value: 'warm', label: 'Warm' }, { value: 'cold', label: 'Cold' },
+  { value: 'none', label: 'ยังไม่มีสถานะ' },
+];
+const STAGES: ReadonlySet<string> = new Set(['hot', 'warm', 'cold']);
+const asStage = (v: string | null | undefined): NewLeadStage | null => {
+  const x = v?.trim().toLowerCase() ?? '';
+  return STAGES.has(x) ? (x as NewLeadStage) : null;
+};
+
+/** รายละเอียดของ tag สถานะดีล = ข้อความหลัง "_" ตัวแรก ('hot_cfแล้วรอชำระ' → 'cfแล้วรอชำระ') · ไม่มี = '' */
+export function stageDetail(tag: string | null | undefined): string {
+  const t = tag?.trim() ?? '';
+  const i = t.indexOf('_');
+  return i < 0 ? '' : t.slice(i + 1).trim();
+}
 
 const num = (v: number | string | null | undefined): number => (v == null || v === '' ? 0 : Number(v));
 
@@ -38,13 +62,14 @@ export function mapNewLead(r: NewLeadRowJson): NewLead {
     msId: String(r.ms_id), channel: r.channel, platform: CHANNEL_PLATFORM[r.channel] ?? 'other', page: r.page ?? '', brand: r.brand,
     name: chatName || 'ไม่ระบุชื่อ', chatName, ownerTag: r.owner_tag, ownerId: r.owner_id,
     lastAt: localStamp(r.last_customer_at) ?? r.last_customer_at, lastMs: Number.isNaN(ms) ? 0 : ms,
-    lastText: r.last_customer_text ?? '', postId: r.post_id, adTitle: r.ad_title, win: r.win,
+    lastText: r.last_customer_text ?? '', postId: r.post_id, adTitle: r.ad_title,
+    stage: asStage(r.stage), stageTag: r.stage_tag?.trim() || null, win: r.win,
     hoursLeft: r.hours_left == null ? null : Number(r.hours_left), silentDays: Number(r.silent_days) || 0,
   };
 }
 
 export function mapNewLeadCounts(r: NewLeadCountsJson | null | undefined): NewLeadCounts {
-  return { total: num(r?.total), urgent: num(r?.urgent), expired: num(r?.expired) };
+  return { total: num(r?.total), urgent: num(r?.urgent), expired: num(r?.expired), hot: num(r?.hot) };
 }
 
 export type WindowTone = 'ok' | 'urgent' | 'expired' | 'muted';
@@ -74,8 +99,12 @@ export function ownerParam(o: { isAdmin: boolean; forUser: string | null; pick: 
 export const ownerPickReps = (reps: ReadonlyArray<Rep>, meId: string): Rep[] => reps.filter((r) => r.active !== false && r.id !== meId);
 
 /** มีตัวกรองที่มีผลจริง: ตัวเลือกเจ้าของ (pick) ใช้เฉพาะหัวหน้าที่ไม่ได้ดูในมุมมองเซลล์ (ดู ownerParam) */
-export const newLeadsFiltered = (o: { win: string; q: string; isAdmin: boolean; forUser: string | null; pick: string }): boolean =>
-  !!o.win || !!o.q || (o.isAdmin && !o.forUser && !!o.pick);
+export const newLeadsFiltered = (o: { win: string; stage: string; q: string; isAdmin: boolean; forUser: string | null; pick: string }): boolean =>
+  !!o.win || !!o.stage || !!o.q || (o.isAdmin && !o.forUser && !!o.pick);
+
+/** จำนวนบนปุ่ม "ตัวกรอง" (มือถือ): สถานะดีล + ตัวเลือกเจ้าของของหัวหน้า (ชิปเวลาตอบอยู่บนหน้า ไม่นับ) */
+export const newLeadsSheetCount = (o: { stage: string; isAdmin: boolean; forUser: string | null; pick: string }): number =>
+  (o.stage ? 1 : 0) + (o.isAdmin && !o.forUser && o.pick ? 1 : 0);
 
 export const mineTabFromSearch = (search: string): MineTab => (new URLSearchParams(search).get('tab') === 'new' ? 'new' : 'old');
 /** query ของแท็บที่เลือก: แก้เฉพาะ tab (ใหม่ = tab=new, เดิม = ลบ tab) query อื่น (ตัวกรองของ BasePage) คงไว้ */
@@ -105,16 +134,21 @@ export function compareNewLeads(a: NewLead, b: NewLead): number {
 /** โหมด fixture: กรอง/เรียง/แบ่งหน้าแบบเดียวกับ RPC (ข้อมูลตัวอย่าง fixtureNewLeads ผ่าน state.newLeadsDemo) */
 export function demoNewLeads(
   rows: ReadonlyArray<NewLeadRowJson>,
-  f: { owner: string; meId: string; brand: string | null; window: string; q: string; page: number },
+  f: { owner: string; meId: string; brand: string | null; window: string; stage?: string; q: string; page: number },
 ): { rows: NewLead[]; total: number; counts: NewLeadCounts } {
   const owner = f.owner === 'me' ? f.meId : f.owner;
   const q = f.q.trim().toLowerCase();
+  const st = f.stage?.trim().toLowerCase() ?? '';
   const scoped = rows.map(mapNewLead).filter((l) =>
     (owner === 'all' || (owner === 'none' ? l.ownerId === null : l.ownerId === owner)) && (!f.brand || l.brand === f.brand));
   const counts: NewLeadCounts = {
     total: scoped.length, urgent: scoped.filter((l) => l.win === 'urgent').length, expired: scoped.filter((l) => l.win === 'expired').length,
+    hot: scoped.filter((l) => l.stage === 'hot').length,
   };
-  const hit = scoped.filter((l) => (!f.window || l.win === f.window) && (!q || l.chatName.toLowerCase().includes(q))).sort(compareNewLeads);
+  const hit = scoped.filter((l) =>
+    // stage ไม่สนตัวพิมพ์ · none = ยังไม่มีสถานะ (RPC ตอบ invalid_stage กับค่าอื่น — ที่นี่ค่าอื่นไม่ตรงแถวไหน)
+    (!f.window || l.win === f.window) && (!st || (st === 'none' ? l.stage === null : l.stage === st)) && (!q || l.chatName.toLowerCase().includes(q)),
+  ).sort(compareNewLeads);
   return { rows: hit.slice(f.page * PAGE, (f.page + 1) * PAGE), total: hit.length, counts };
 }
 

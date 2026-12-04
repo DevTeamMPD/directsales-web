@@ -134,9 +134,11 @@ export const resetWorkerState = (workerId: string) => call<WorkerStatus>('dsales
 
 /* ---------- ลูกค้าใหม่ ---------- */
 /** owner: 'me' | 'all' | 'none' | uuid ของเซลล์ (หัวหน้า) — ดู ownerParam ใน lib/domain/newLeads.ts */
-export const getNewLeads = (o: { owner: string; brand: string | null; window: string; search: string; offset: number }) =>
+/** stage: '' | 'hot' | 'warm' | 'cold' | 'none' (ยังไม่มีสถานะดีล) — ส่งตามชื่อ p_stage ('' = null) */
+export const getNewLeads = (o: { owner: string; brand: string | null; window: string; stage: string; search: string; offset: number }) =>
   call<NewLeadRowJson[]>('dsales_new_leads_list', {
     p_owner: o.owner, p_brand: o.brand || null, p_window: o.window || null, p_search: o.search.trim() || null, p_limit: PAGE, p_offset: o.offset,
+    p_stage: o.stage || null,
   });
 export async function getNewLeadCounts(owner: string, brand: string | null): Promise<NewLeadCountsJson | null> {
   const rows = await call<NewLeadCountsJson[]>('dsales_new_leads_counts', { p_owner: owner, p_brand: brand || null });

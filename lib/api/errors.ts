@@ -45,6 +45,7 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   // ลูกค้าใหม่ (dsales_new_leads_list / _counts)
   invalid_owner: 'ตัวเลือกเจ้าของไม่ถูกต้อง',
   invalid_window: 'ตัวกรองเวลาตอบไม่ถูกต้อง',
+  invalid_stage: 'ตัวกรองสถานะดีลไม่ถูกต้อง',
 };
 
 /** fetch ล้ม / offline: Chrome "Failed to fetch", Firefox "NetworkError when attempting…", Safari "Load failed", Node "fetch failed" */

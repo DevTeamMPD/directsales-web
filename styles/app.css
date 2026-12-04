@@ -189,6 +189,23 @@ th.r, td.r { text-align: right; }
 .nl-win.muted { color: var(--muted); background: var(--fill); }
 .nl-ch { display: inline-flex; align-items: center; gap: 6px; }
 .nl-msg { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* deal stage (room tag hot_ / warm_ / cold_): round pill with a dot — not the square clock tags (.nl-win) nor the RFM colours */
+.nl-stage { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.nl-stage .sub { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 999px; white-space: nowrap;
+  font-size: 12px; font-weight: 700; line-height: 1.5; letter-spacing: .01em;
+}
+.stage-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.stage-pill.hot { color: var(--stage-hot); background: var(--stage-hot-soft); }
+.stage-pill.warm { color: var(--stage-warm); background: var(--stage-warm-soft); }
+.stage-pill.cold { color: var(--stage-cold); background: var(--stage-cold-soft); }
+.chip .dot.stage-dot.hot { background: var(--stage-hot); }
+/* thin divider between the clock chips and the deal-stage chip (pseudo element: the chip row stays one line of chips) */
+.chip.stage-chip { position: relative; margin-left: 9px; }
+.chip.stage-chip::before {
+  content: ""; position: absolute; left: -9px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--border-strong);
+}
 .mine-tabs { align-self: flex-start; }
 /* urgent count on the "ลูกค้าใหม่" tab (same pill as .nav-badge, urgent colours of .nl-win.urgent) */
 .tab-badge {
@@ -602,11 +619,15 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
 
   /* /mine tabs: full width, two equal buttons */
   .mine-tabs { align-self: stretch; }
-  /* /mine new-lead card: name + reply clock, then channel / ad (hidden when none) / last message / tag one per line */
+  /* /mine new-lead card: name + reply clock, deal stage (hidden when none), then channel / ad (hidden when none) / last message / tag */
   .nl-cards tbody tr { grid-template-columns: minmax(0, 1fr) max-content; }
   .nl-cards td.c-name { grid-column: 1; grid-row: 1; }
   .nl-cards td.c-win { grid-column: 2; grid-row: 1; padding-left: 8px; text-align: right; }
-  .nl-cards td.c-ch, .nl-cards td.c-ad, .nl-cards td.c-msg, .nl-cards td.c-tag { grid-column: 1 / -1; }
+  .nl-cards td.c-stage, .nl-cards td.c-ch, .nl-cards td.c-ad, .nl-cards td.c-msg, .nl-cards td.c-tag { grid-column: 1 / -1; }
+  /* deal stage right under the name (row 2; rooms without a stage: the .m-off cell leaves the grid and the channel moves up) */
+  .nl-cards td.c-stage { grid-row: 2; }
+  .nl-cards .nl-stage { flex-direction: row; align-items: center; gap: 6px; }
+  .nl-cards .nl-stage .sub { max-width: none; font-size: 13px; }
   .nl-cards td.c-ch, .nl-cards td.c-ad { font-size: 13px; }
   .nl-cards td.c-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nl-cards td.c-msg .nl-msg { max-width: none; }

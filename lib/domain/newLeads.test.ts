@@ -3,13 +3,13 @@ import type { NewLeadRowJson } from '@/lib/api/types';
 import type { Rep } from '@/lib/api/types';
 import {
   compareNewLeads, demoNewLeads, emptyNewLeadsText, mapNewLead, mapNewLeadCounts, mineTabFromSearch, mineTabSearch, newLeadsFiltered,
-  ownerParam, ownerPickReps, windowLabel,
+  newLeadsSheetCount, ownerParam, ownerPickReps, stageDetail, STAGE_WORD, windowLabel,
 } from './newLeads';
 
 const row = (o: Partial<NewLeadRowJson>): NewLeadRowJson => ({
   ms_id: 1, channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', name: 'ลูกค้า', owner_tag: null, owner_id: null,
   first_customer_at: '2026-11-03T10:00:00+07:00', last_customer_at: '2026-11-03T10:00:00+07:00', last_customer_text: 'สนใจค่ะ',
-  post_id: null, ad_title: null, win: 'open', hours_left: 140, silent_days: 1, total_count: 1, ...o,
+  post_id: null, ad_title: null, stage: null, stage_tag: null, win: 'open', hours_left: 140, silent_days: 1, total_count: 1, ...o,
 });
 
 describe('mapNewLead', () => {
@@ -24,6 +24,12 @@ describe('mapNewLead', () => {
     expect(l.lastMs).toBe(Date.parse('2026-11-03T02:00:00Z'));
     expect(mapNewLead(row({ last_customer_at: '2026-11-03T16:30:00.000Z' })).lastAt).toBe('2026-11-03T23:30');
   });
+  it('deal stage (hot_/warm_/cold_ tag) — null when the room has none', () => {
+    expect(mapNewLead(row({ stage: 'hot', stage_tag: 'hot_cfแล้วรอชำระ' }))).toMatchObject({ stage: 'hot', stageTag: 'hot_cfแล้วรอชำระ' });
+    expect(mapNewLead(row({}))).toMatchObject({ stage: null, stageTag: null });
+    expect(mapNewLead(row({ stage: 'HOT' as never, stage_tag: '  ' }))).toMatchObject({ stage: 'hot', stageTag: null });
+    expect(mapNewLead(row({ stage: 'x' as never })).stage).toBeNull();
+  });
   it('unknown channel → other', () => {
     expect(mapNewLead(row({ channel: 'WebChat' })).platform).toBe('website');
     expect(mapNewLead(row({ channel: 'Xyz' })).platform).toBe('other');
@@ -32,8 +38,8 @@ describe('mapNewLead', () => {
 
 describe('mapNewLeadCounts', () => {
   it('numbers from strings, null → zeros', () => {
-    expect(mapNewLeadCounts({ total: '5', urgent: 2, expired: '1' })).toEqual({ total: 5, urgent: 2, expired: 1 });
-    expect(mapNewLeadCounts(null)).toEqual({ total: 0, urgent: 0, expired: 0 });
+    expect(mapNewLeadCounts({ total: '5', urgent: 2, expired: '1', hot: '3' })).toEqual({ total: 5, urgent: 2, expired: 1, hot: 3 });
+    expect(mapNewLeadCounts(null)).toEqual({ total: 0, urgent: 0, expired: 0, hot: 0 });
   });
 });
 
@@ -50,6 +56,19 @@ describe('windowLabel', () => {
     expect(windowLabel({ win: 'expired', hoursLeft: -20, silentDays: 8 })).toEqual({ text: 'หลุดกรอบ', tone: 'expired' });
     expect(windowLabel({ win: 'none', hoursLeft: null, silentDays: 10 })).toEqual({ text: 'เงียบ 10 วัน', tone: 'muted' });
     expect(windowLabel({ win: 'none', hoursLeft: null, silentDays: 0 })).toEqual({ text: 'ทักไม่ถึง 1 วัน', tone: 'muted' });
+  });
+});
+
+describe('deal stage label', () => {
+  it('detail = text after the first "_"', () => {
+    expect(stageDetail('hot_cfแล้วรอชำระ')).toBe('cfแล้วรอชำระ');
+    expect(stageDetail(' warm_ลูกค้ารอตัดสินใจ ')).toBe('ลูกค้ารอตัดสินใจ');
+    expect(stageDetail('cold_a_b')).toBe('a_b');
+    expect(stageDetail('hot_')).toBe('');
+    expect(stageDetail(null)).toBe('');
+  });
+  it('short word for the pill', () => {
+    expect([STAGE_WORD.hot, STAGE_WORD.warm, STAGE_WORD.cold]).toEqual(['Hot', 'Warm', 'Cold']);
   });
 });
 
@@ -88,12 +107,19 @@ describe('owner picker / filtered / empty text', () => {
     expect(ownerPickReps(reps, 'me').map((r) => r.id)).toEqual(['r1', 'r3']);
   });
   it('a leftover pick is not a filter in view-as mode or for sales', () => {
-    const o = { win: '', q: '', isAdmin: true, forUser: null, pick: 'none' };
+    const o = { win: '', stage: '', q: '', isAdmin: true, forUser: null, pick: 'none' };
     expect(newLeadsFiltered(o)).toBe(true);
     expect(newLeadsFiltered({ ...o, forUser: 'r1' })).toBe(false);
     expect(newLeadsFiltered({ ...o, isAdmin: false })).toBe(false);
     expect(newLeadsFiltered({ ...o, forUser: 'r1', win: 'urgent' })).toBe(true);
     expect(newLeadsFiltered({ ...o, pick: '', q: 'x' })).toBe(true);
+    expect(newLeadsFiltered({ ...o, isAdmin: false, stage: 'hot' })).toBe(true);
+  });
+  it('filter-button count = deal stage + admin owner pick', () => {
+    expect(newLeadsSheetCount({ stage: '', isAdmin: false, forUser: null, pick: '' })).toBe(0);
+    expect(newLeadsSheetCount({ stage: 'none', isAdmin: false, forUser: null, pick: 'all' })).toBe(1);
+    expect(newLeadsSheetCount({ stage: 'hot', isAdmin: true, forUser: null, pick: 'all' })).toBe(2);
+    expect(newLeadsSheetCount({ stage: '', isAdmin: true, forUser: 'r1', pick: 'all' })).toBe(0);
   });
   it('no empty-state text when loading failed', () => {
     expect(emptyNewLeadsText({ busy: true, filtered: false, failed: true })).toBe('กำลังโหลด…');
@@ -119,9 +145,9 @@ describe('compareNewLeads', () => {
 
 describe('demoNewLeads (โหมด fixture)', () => {
   const rows = [
-    row({ ms_id: 1, owner_id: 'r4', win: 'open', hours_left: 100, name: 'ก' }),
-    row({ ms_id: 2, owner_id: 'r4', win: 'urgent', hours_left: 10, name: 'ข' }),
-    row({ ms_id: 3, owner_id: 'r1', win: 'expired', hours_left: -5, last_customer_at: '2026-10-27T10:00:00+07:00', name: 'ค' }),
+    row({ ms_id: 1, owner_id: 'r4', win: 'open', hours_left: 100, name: 'ก', stage: 'warm', stage_tag: 'warm_ลูกค้ารอตัดสินใจ' }),
+    row({ ms_id: 2, owner_id: 'r4', win: 'urgent', hours_left: 10, name: 'ข', stage: 'hot', stage_tag: 'hot_cfแล้วรอชำระ' }),
+    row({ ms_id: 3, owner_id: 'r1', win: 'expired', hours_left: -5, last_customer_at: '2026-10-27T10:00:00+07:00', name: 'ค', stage: 'hot', stage_tag: 'hot_รอสินค้าเข้า' }),
     row({ ms_id: 4, owner_id: null, channel: 'Line', win: 'none', hours_left: null, last_customer_at: '2026-10-25T10:00:00+07:00', name: 'ง', brand: 'hosttail' }),
     row({ ms_id: 5, owner_id: null, win: 'expired', hours_left: -30, last_customer_at: '2026-10-26T10:00:00+07:00', name: 'จ' }),
   ];
@@ -133,7 +159,7 @@ describe('demoNewLeads (โหมด fixture)', () => {
     const r = demoNewLeads(rows, { ...base, owner: 'all' });
     expect(r.rows.map((x) => x.msId)).toEqual(['2', '1', '4', '3', '5']);
     expect(r.total).toBe(5);
-    expect(r.counts).toEqual({ total: 5, urgent: 1, expired: 2 });
+    expect(r.counts).toEqual({ total: 5, urgent: 1, expired: 2, hot: 2 });
   });
   it('none / rep id / window / brand / search', () => {
     expect(demoNewLeads(rows, { ...base, owner: 'none' }).rows.map((x) => x.msId)).toEqual(['4', '5']);
@@ -144,7 +170,19 @@ describe('demoNewLeads (โหมด fixture)', () => {
     // ห้องไม่มีชื่อ: ค้นจากชื่อจริง ไม่ใช่ข้อความ "ไม่ระบุชื่อ" (เหมือน SQL)
     expect(demoNewLeads([row({ ms_id: 9, owner_id: null, name: null })], { ...base, owner: 'all', q: 'ไม่ระบุ' }).total).toBe(0);
   });
-  it('counts ignore the window filter (chips show every bucket)', () => {
-    expect(demoNewLeads(rows, { ...base, owner: 'all', window: 'urgent' }).counts).toEqual({ total: 5, urgent: 1, expired: 2 });
+  it('counts ignore the window and stage filters (chips show every bucket)', () => {
+    expect(demoNewLeads(rows, { ...base, owner: 'all', window: 'urgent', stage: 'cold' }).counts).toEqual({ total: 5, urgent: 1, expired: 2, hot: 2 });
+    expect(demoNewLeads(rows, { ...base, owner: 'me' }).counts.hot).toBe(1);
+  });
+  it('stage like p_stage: case-insensitive, none = no stage, AND with the window, keeps the clock order', () => {
+    const ids = (stage: string, window = '') => demoNewLeads(rows, { ...base, owner: 'all', stage, window }).rows.map((x) => x.msId);
+    expect(ids('hot')).toEqual(['2', '3']);
+    expect(ids(' HOT ')).toEqual(['2', '3']);
+    expect(ids('warm')).toEqual(['1']);
+    expect(ids('cold')).toEqual([]);
+    expect(ids('none')).toEqual(['4', '5']);
+    expect(ids('hot', 'expired')).toEqual(['3']);
+    expect(ids('none', 'urgent')).toEqual([]);
+    expect(demoNewLeads(rows, { ...base, owner: 'all', stage: 'hot' }).total).toBe(2);
   });
 });

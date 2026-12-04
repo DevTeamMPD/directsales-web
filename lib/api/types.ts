@@ -200,10 +200,13 @@ export interface RfmMapRow { segment: string; n: number | string; contactable: n
 /* ---------- ลูกค้าใหม่ (dsales_new_leads_list / _counts) ---------- */
 /** open = ยังตอบทาง Meta ได้ · urgent = เหลือ ≤ 2 วัน · expired = เลย 7 วัน · none = ช่องทางไม่มีกรอบ (LINE ฯลฯ) */
 export type NewLeadWindow = 'open' | 'urgent' | 'expired' | 'none';
+/** สถานะดีลจาก tag ห้อง hot_* / warm_* / cold_* ที่เซลล์ติดใน JST (ไม่ใช่กลุ่ม RFM) · null = ยังไม่มีสถานะ */
+export type NewLeadStage = 'hot' | 'warm' | 'cold';
 export interface NewLeadRowJson {
   ms_id: number | string; channel: string; page: string | null; brand: string | null; name: string | null;
   owner_tag: string | null; owner_id: string | null; first_customer_at: string; last_customer_at: string;
   last_customer_text: string | null; post_id: string | null; ad_title: string | null;
+  stage: NewLeadStage | null; stage_tag: string | null;
   win: NewLeadWindow; hours_left: number | string | null; silent_days: number; total_count: number | string;
 }
-export interface NewLeadCountsJson { total: number | string; urgent: number | string; expired: number | string }
+export interface NewLeadCountsJson { total: number | string; urgent: number | string; expired: number | string; hot: number | string }
