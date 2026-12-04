@@ -14,7 +14,7 @@ begin;
 create temp table _r (k text, v text) on commit drop;
 do $$
 declare
-  v_admin uuid; v_s1 uuid; v_s2 uuid; v_ok boolean; v_n bigint; c record; r record; v_at timestamptz; j jsonb;
+  v_admin uuid; v_s1 uuid; v_s2 uuid; v_ok boolean; v_n bigint; c record; r record; j jsonb;
   ad text := '{"simple":"[ข้อมูลในระบบ]","functionName":"open_ad","params":"{\"ad_title\":\"VDO ทดสอบ\",\"post_id\":\"999000111\",\"photo_url\":\"[link]\"}"}';
 begin
   select user_id into v_admin from dsales.dsales_members where role = 'admin' and active order by created_at limit 1;
@@ -70,10 +70,8 @@ begin
   assert (select brand from dsales.dsales_new_leads where ms_id = -9102) = 'hosttail', 'page Host Tail → hosttail';
 
   -- 2) รอบที่สองไม่มีอะไรเปลี่ยน → ไม่เขียนทับ (refreshed_at เดิม)
-  v_at := c.refreshed_at;
-  perform pg_sleep(0.01);
   j := dsales.dsales_refresh_new_leads();
-  assert (select refreshed_at from dsales.dsales_new_leads where ms_id = -9101) = v_at, 'unchanged row not rewritten';
+  assert (j ->> 'upserted')::int = 0 and (j ->> 'owner_changed')::int = 0, format('second refresh writes nothing, got %s', j);
 
   -- 3) ติด tag ปิดการขายทีหลัง → ออกจาก Segment
   update public.iim_sessions set tags = '[{"text":"ปิดการขาย","color":"red"}]', fetched_at = now() where ms_id = -9103;
