@@ -125,7 +125,7 @@ export function TemplatePanel() {
         <form id="tpl-form" onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
           <div className="sub"><b>{form.id ? 'แก้ไข template' : `สร้าง template ใหม่ (${BRAND[brand]})`}</b></div>
           <input className="input" id="tpl-name" placeholder="ชื่อ template เช่น ทักลูกค้าเก่า 6 เดือน" value={form.name} disabled={saving} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-          <textarea className="textarea" id="tpl-body" placeholder="ข้อความ ใช้ตัวแปร {ชื่อ} {สินค้าล่าสุด} {ร้าน} ได้" value={form.body} disabled={saving} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
+          <textarea className="textarea" id="tpl-body" placeholder="ข้อความ ใช้ตัวแปร {ชื่อ} {สินค้าล่าสุด} {ร้าน} {โฆษณา} ได้" value={form.body} disabled={saving} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
           <label className="switch">
             <input type="checkbox" id="tpl-active" checked={form.active} disabled={saving} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
             <span />

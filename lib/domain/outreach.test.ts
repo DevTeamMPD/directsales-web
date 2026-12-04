@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ChatRoom, DemoCustomer, WorkerStatus } from '@/lib/api/types';
 import {
   batchProgress, CLOUD_WORKER_ID, standbyActive, workerRole, brandRoomCounts, brandRoomHint, channelLabel, countBadges, DEFAULT_MAX_BATCH, defaultOutreachBrand, demoPreview, canBePrimary, hasPending, isWorkerOnline, itemErrorText, itemsPending, maxBatch,
-  leadSelectable, leadSelRow, pageCheckState, phoneCheckState, pruneSelection, renderTemplate, roomLabel, selectionBar, setPageSelected, setPhones, shouldPoll, skipLabel, splitPreview, statusBadge, statusLabel,
-  skipReasonText, TEST_MODE_TEXT, togglePhone, toggleRoom, toggleSelect, toSelRow, upsertTemplate, validateSettings, validateTemplate, workerBadge, workerBanners, workerStateLabel, type SelRow,
+  leadSelectable, leadSelRow, pageCheckState, phoneCheckState, pruneSelection, renderTemplate, roomLabel, SAMPLE_VALUES, selectionBar, setPageSelected, setPhones, shouldPoll, skipLabel, splitPreview, statusBadge, statusLabel,
+  skipReasonText, TEMPLATE_VARS, TEST_MODE_TEXT, togglePhone, toggleRoom, toggleSelect, toSelRow, upsertTemplate, validateSettings, validateTemplate, workerBadge, workerBanners, workerStateLabel, type SelRow,
 } from './outreach';
 
 const row = (phone: string, over: Partial<SelRow> = {}): SelRow => ({ phone, name: `ลูกค้า ${phone}`, brands: ['bebeplay'], chat: 'c', taken: null, mine: false, chatBrands: [], ...over });
@@ -35,6 +35,7 @@ describe('selection', () => {
     expect(selectionBar(0, 50)).toEqual({ text: 'เลือก 0 คน', canSend: false, over: null });
     expect(selectionBar(50, 50).canSend).toBe(true);
     expect(selectionBar(51, 50)).toEqual({ text: 'เลือก 51 คน', canSend: false, over: 'เลือกได้สูงสุด 50 คนต่อชุด' });
+    expect(selectionBar(51, 50, 'ห้อง')).toEqual({ text: 'เลือก 51 ห้อง', canSend: false, over: 'เลือกได้สูงสุด 50 ห้องต่อชุด' });
   });
 });
 
@@ -174,6 +175,12 @@ describe('templates', () => {
     });
     expect(renderTemplate('{ชื่อ} {ชื่อ} {สินค้าล่าสุด}', { name: 'ก', product: '' })).toEqual({ text: 'ก ก ', missing: ['{สินค้าล่าสุด}'], unknown: [] });
     expect(renderTemplate('ลด {ส่วนลด}', {})).toEqual({ text: 'ลด {ส่วนลด}', missing: [], unknown: ['{ส่วนลด}'] });
+  });
+  it('{โฆษณา} = ad title (new leads only; empty elsewhere)', () => {
+    expect(renderTemplate('สวัสดี {ชื่อ} จาก {โฆษณา}', { name: 'แพรวา', ad: 'VDO3' })).toEqual({ text: 'สวัสดี แพรวา จาก VDO3', missing: [], unknown: [] });
+    expect(renderTemplate('{โฆษณา}', { name: 'ก' })).toEqual({ text: '', missing: ['{โฆษณา}'], unknown: [] });
+    expect(TEMPLATE_VARS.map((v) => v.key)).toEqual(['{ชื่อ}', '{สินค้าล่าสุด}', '{ร้าน}', '{โฆษณา}']);
+    expect(SAMPLE_VALUES.ad).toBe('VDO น้องอคิณ');
   });
   it('validates name/body and upserts by id', () => {
     expect(validateTemplate(' ', 'x')).toBe('ใส่ชื่อ template');

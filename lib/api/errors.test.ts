@@ -11,6 +11,12 @@ describe('toThaiError', () => {
     expect(toThaiError('not_worker')).toBe('บัญชีนี้ไม่ใช่บัญชีของ worker');
     expect(toThaiError('already_queued')).toBe('ลูกค้ารายนี้อยู่ในคิวส่งข้อความแล้ว');
   });
+  it('maps the new-lead tokens', () => {
+    expect(toThaiError('invalid_owner')).toBe('ตัวเลือกเจ้าของไม่ถูกต้อง');
+    expect(toThaiError('invalid_window')).toBe('ตัวกรองเวลาตอบไม่ถูกต้อง');
+    expect(toThaiError('P0001: invalid_stage')).toBe('ตัวกรองสถานะดีลไม่ถูกต้อง');
+    expect(toThaiError('invalid_state')).toBe('สถานะของรายการเปลี่ยนไปแล้ว');
+  });
   it('maps every prototype LIVE_ERR key', () => {
     expect(toThaiError('taken')).toBe('ลูกค้ารายนี้มีคนจองไปแล้ว');
     expect(toThaiError('ai_daily_limit')).toMatch(/^วิเคราะห์ด้วย AI ครบเพดาน/);

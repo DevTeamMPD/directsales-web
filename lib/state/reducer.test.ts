@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { leadJson } from '@/lib/api/test-helpers';
-import type { Campaign } from '@/lib/api/types';
+import type { Campaign, NewLeadDemoLogJson, NewLeadRowJson } from '@/lib/api/types';
 import { DEFAULT_RFM_CONFIG } from '@/lib/domain/rfm';
 import { initialState, reducer, type AppState, type LoadedPayload } from './reducer';
 
@@ -12,6 +12,15 @@ const payload: LoadedPayload = {
 const ready: AppState = reducer(initialState, { type: 'loaded', payload });
 
 describe('reducer', () => {
+  it('setNewLeadsDemo replaces the fixture new-lead rows and logs (ready only)', () => {
+    const rows = [{ ms_id: 1 } as NewLeadRowJson];
+    const logs = [{ id: 'g1', ms_id: '1' } as NewLeadDemoLogJson];
+    const next = reducer(ready, { type: 'setNewLeadsDemo', rows, logs });
+    expect(next.newLeadsDemo).toBe(rows);
+    expect(next.newLeadLogsDemo).toBe(logs);
+    const lost = reducer(ready, { type: 'sessionLost', reason: 'expired' });
+    expect(reducer(lost, { type: 'setNewLeadsDemo', rows, logs })).toBe(lost);
+  });
   it('loaded → ready with the loaded data', () => {
     expect(ready).toMatchObject({ phase: 'ready', meId: 'u1', isAdmin: true, today: '2026-11-04', error: '' });
   });

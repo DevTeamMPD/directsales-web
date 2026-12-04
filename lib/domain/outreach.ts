@@ -100,12 +100,12 @@ export function leadSelRow(l: Pick<Lead, 'phone' | 'name' | 'brand' | 'chatName'
   };
 }
 
-/** แถบลอยด้านล่าง: ส่งได้เมื่อเลือก 1..max คน */
-export function selectionBar(count: number, max: number): { text: string; canSend: boolean; over: string | null } {
+/** แถบลอยด้านล่าง: ส่งได้เมื่อเลือก 1..max คน · unit = หน่วยที่แสดง (Direct Sale = คน, ลูกค้าใหม่ = ห้อง) */
+export function selectionBar(count: number, max: number, unit = 'คน'): { text: string; canSend: boolean; over: string | null } {
   return {
-    text: `เลือก ${count.toLocaleString('th-TH')} คน`,
+    text: `เลือก ${count.toLocaleString('th-TH')} ${unit}`,
     canSend: count > 0 && count <= max,
-    over: count > max ? `เลือกได้สูงสุด ${max} คนต่อชุด` : null,
+    over: count > max ? `เลือกได้สูงสุด ${max} ${unit}ต่อชุด` : null,
   };
 }
 
@@ -307,13 +307,19 @@ export const TEMPLATE_VARS = [
   { key: '{ชื่อ}', label: 'ชื่อลูกค้า', sample: 'คุณสมใจ' },
   { key: '{สินค้าล่าสุด}', label: 'สินค้าในบิลล่าสุดของแบรนด์นั้น', sample: 'เตียงนอนเด็กรุ่นคลาสสิก' },
   { key: '{ร้าน}', label: 'ชื่อเพจของห้องแชตที่ส่ง', sample: 'Bebeplayofficial' },
+  { key: '{โฆษณา}', label: 'ชื่อโฆษณาที่ลูกค้ากดมา (ลูกค้าใหม่เท่านั้น)', sample: 'VDO น้องอคิณ' },
 ] as const;
-export interface TemplateValues { name?: string | null; product?: string | null; shop?: string | null }
-export const SAMPLE_VALUES: TemplateValues = { name: TEMPLATE_VARS[0].sample, product: TEMPLATE_VARS[1].sample, shop: TEMPLATE_VARS[2].sample };
+/** ad = ชื่อโฆษณา (แท็บลูกค้าใหม่) · Direct Sale ไม่มีค่านี้ = ข้อความว่าง (dsales_outreach_plan แทน {โฆษณา} ด้วย '') */
+export interface TemplateValues { name?: string | null; product?: string | null; shop?: string | null; ad?: string | null }
+export const SAMPLE_VALUES: TemplateValues = {
+  name: TEMPLATE_VARS[0].sample, product: TEMPLATE_VARS[1].sample, shop: TEMPLATE_VARS[2].sample, ad: TEMPLATE_VARS[3].sample,
+};
 
 /** แทนตัวแปร: ค่าว่าง = ข้อความว่าง + บอกว่าตัวไหนว่าง (preview เตือน), unknown = {…} ที่ไม่รู้จัก (คงไว้ตามเดิม) */
 export function renderTemplate(body: string, v: TemplateValues): { text: string; missing: string[]; unknown: string[] } {
-  const vals: Record<string, string> = { '{ชื่อ}': v.name?.trim() || '', '{สินค้าล่าสุด}': v.product?.trim() || '', '{ร้าน}': v.shop?.trim() || '' };
+  const vals: Record<string, string> = {
+    '{ชื่อ}': v.name?.trim() || '', '{สินค้าล่าสุด}': v.product?.trim() || '', '{ร้าน}': v.shop?.trim() || '', '{โฆษณา}': v.ad?.trim() || '',
+  };
   const missing = new Set<string>();
   const unknown = new Set<string>();
   const text = body.replace(/\{[^{}\n]*\}/g, (m) => {
