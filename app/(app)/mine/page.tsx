@@ -1,5 +1,5 @@
-import { BasePage } from '@/components/campaigns/BasePage';
+import { MineTabs } from '@/components/newLeads/MineTabs';
 
 export default function MinePage() {
-  return <BasePage scope="mine" />;
+  return <MineTabs />;
 }
