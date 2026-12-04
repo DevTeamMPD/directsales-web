@@ -42,6 +42,9 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   ai_daily_limit: 'วิเคราะห์ด้วย AI ครบเพดานของวันนี้แล้ว ลองใหม่พรุ่งนี้ (หรือให้ dev ปรับ ai_daily_limit)',
   ai_nothing_to_undo: 'ไม่มีผล AI ให้ย้อนกลับ (สถานะถูกเปลี่ยนไปแล้ว หรือย้อนกลับไปแล้ว)',
   invalid_input: 'ข้อมูลที่ส่งไม่ถูกต้อง',
+  // ลูกค้าใหม่ (dsales_new_leads_list / _counts)
+  invalid_owner: 'ตัวเลือกเจ้าของไม่ถูกต้อง',
+  invalid_window: 'ตัวกรองเวลาตอบไม่ถูกต้อง',
 };
 
 /** fetch ล้ม / offline: Chrome "Failed to fetch", Firefox "NetworkError when attempting…", Safari "Load failed", Node "fetch failed" */

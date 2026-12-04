@@ -1,12 +1,17 @@
-import type { NewLeadCountsJson, NewLeadRowJson, NewLeadWindow } from '@/lib/api/types';
+import type { NewLeadCountsJson, NewLeadRowJson, NewLeadWindow, Rep } from '@/lib/api/types';
 import { PAGE, type Platform } from '@/lib/constants';
+import { localStamp } from '@/lib/format';
 
 // ลูกค้าใหม่ (แท็บใน /mine) — สถานะนาฬิกามาจาก SQL (dsales_new_leads_scoped) ฝั่งเว็บแค่จัดรูปข้อความ
 // spec docs/superpowers/specs/2026-12-04-new-leads-ad-segments-design.md ข้อ 3
 
+/**
+ * name = ชื่อที่แสดง ("ไม่ระบุชื่อ" เมื่อห้องไม่มีชื่อ) · chatName = ชื่อแชตจริง ('' = ไม่มี; ใช้คัดลอก/ค้นหา)
+ * lastAt = เวลาไทย 'YYYY-MM-DDTHH:MM' (localStamp) · lastMs = epoch ms ของ last_customer_at ใช้เรียงให้ตรงกับ SQL
+ */
 export interface NewLead {
-  msId: string; channel: string; platform: Platform; page: string; brand: string | null; name: string;
-  ownerTag: string | null; ownerId: string | null; lastAt: string; lastText: string; postId: string | null; adTitle: string | null;
+  msId: string; channel: string; platform: Platform; page: string; brand: string | null; name: string; chatName: string;
+  ownerTag: string | null; ownerId: string | null; lastAt: string; lastMs: number; lastText: string; postId: string | null; adTitle: string | null;
   win: NewLeadWindow; hoursLeft: number | null; silentDays: number;
 }
 export interface NewLeadCounts { total: number; urgent: number; expired: number }
@@ -27,9 +32,12 @@ export const WINDOW_CHIPS: ReadonlyArray<{ value: NewLeadWindowFilter; label: st
 const num = (v: number | string | null | undefined): number => (v == null || v === '' ? 0 : Number(v));
 
 export function mapNewLead(r: NewLeadRowJson): NewLead {
+  const chatName = r.name?.trim() ?? '';
+  const ms = Date.parse(r.last_customer_at);
   return {
     msId: String(r.ms_id), channel: r.channel, platform: CHANNEL_PLATFORM[r.channel] ?? 'other', page: r.page ?? '', brand: r.brand,
-    name: r.name?.trim() || 'ไม่ระบุชื่อ', ownerTag: r.owner_tag, ownerId: r.owner_id, lastAt: r.last_customer_at,
+    name: chatName || 'ไม่ระบุชื่อ', chatName, ownerTag: r.owner_tag, ownerId: r.owner_id,
+    lastAt: localStamp(r.last_customer_at) ?? r.last_customer_at, lastMs: Number.isNaN(ms) ? 0 : ms,
     lastText: r.last_customer_text ?? '', postId: r.post_id, adTitle: r.ad_title, win: r.win,
     hoursLeft: r.hours_left == null ? null : Number(r.hours_left), silentDays: Number(r.silent_days) || 0,
   };
@@ -50,7 +58,8 @@ export function windowLabel(l: Pick<NewLead, 'win' | 'hoursLeft' | 'silentDays'>
     case 'expired':
       return { text: 'หลุดกรอบ', tone: 'expired' };
     default:
-      return { text: l.silentDays > 0 ? `เงียบ ${l.silentDays} วัน` : 'ทักวันนี้', tone: 'muted' };
+      // silent_days = floor(ชั่วโมง / 24) จึงไม่ใช่ "วันนี้" ตามปฏิทิน (ทักเมื่อเย็นวานก็เป็น 0)
+      return { text: l.silentDays > 0 ? `เงียบ ${l.silentDays} วัน` : 'ทักไม่ถึง 1 วัน', tone: 'muted' };
   }
 }
 
@@ -61,18 +70,36 @@ export function ownerParam(o: { isAdmin: boolean; forUser: string | null; pick: 
   return 'me';
 }
 
+/** ตัวเลือกเซลล์ในตัวกรองเจ้าของของหัวหน้า: เฉพาะสมาชิก active คนอื่น (เซลล์ที่ปิดใช้งาน RPC ตอบ invalid_user) */
+export const ownerPickReps = (reps: ReadonlyArray<Rep>, meId: string): Rep[] => reps.filter((r) => r.active !== false && r.id !== meId);
+
+/** มีตัวกรองที่มีผลจริง: ตัวเลือกเจ้าของ (pick) ใช้เฉพาะหัวหน้าที่ไม่ได้ดูในมุมมองเซลล์ (ดู ownerParam) */
+export const newLeadsFiltered = (o: { win: string; q: string; isAdmin: boolean; forUser: string | null; pick: string }): boolean =>
+  !!o.win || !!o.q || (o.isAdmin && !o.forUser && !!o.pick);
+
 export const mineTabFromSearch = (search: string): MineTab => (new URLSearchParams(search).get('tab') === 'new' ? 'new' : 'old');
-/** แท็บใหม่ = ?tab=new อย่างเดียว · แท็บเดิม = ไม่มี query (BasePage เขียนตัวกรองของตัวเองลง URL) */
-export const mineTabSearch = (tab: MineTab): string => (tab === 'new' ? '?tab=new' : '');
+/** query ของแท็บที่เลือก: แก้เฉพาะ tab (ใหม่ = tab=new, เดิม = ลบ tab) query อื่น (ตัวกรองของ BasePage) คงไว้ */
+export function mineTabSearch(tab: MineTab, search: string): string {
+  const q = new URLSearchParams(search);
+  if (tab === 'new') q.set('tab', 'new');
+  else q.delete('tab');
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
 
 const RANK: Readonly<Record<NewLeadWindow, number>> = { open: 0, urgent: 0, none: 1, expired: 2 };
+/** ms_id (bigint) เทียบแบบตัวเลขเหมือน SQL: เลขล้วนเทียบความยาวก่อน (ไม่มีศูนย์นำหน้า) */
+function compareMsId(a: string, b: string): number {
+  if (/^\d+$/.test(a) && /^\d+$/.test(b) && a.length !== b.length) return a.length - b.length;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 /** ลำดับเดียวกับ dsales_new_leads_list: เหลือเวลาน้อยก่อน → ช่องทางไม่มีกรอบ (เงียบนานก่อน) → หลุดกรอบ (เพิ่งหลุดก่อน) */
 export function compareNewLeads(a: NewLead, b: NewLead): number {
   const ra = RANK[a.win], rb = RANK[b.win];
   if (ra !== rb) return ra - rb;
-  if (ra === 0) return (a.hoursLeft ?? 0) - (b.hoursLeft ?? 0) || a.msId.localeCompare(b.msId);
-  if (ra === 1) return a.lastAt.localeCompare(b.lastAt) || a.msId.localeCompare(b.msId);
-  return b.lastAt.localeCompare(a.lastAt) || a.msId.localeCompare(b.msId);
+  if (ra === 0) return (a.hoursLeft ?? 0) - (b.hoursLeft ?? 0) || compareMsId(a.msId, b.msId);
+  if (ra === 1) return a.lastMs - b.lastMs || compareMsId(a.msId, b.msId);
+  return b.lastMs - a.lastMs || compareMsId(a.msId, b.msId);
 }
 
 /** โหมด fixture: กรอง/เรียง/แบ่งหน้าแบบเดียวกับ RPC (ข้อมูลตัวอย่าง fixtureNewLeads ผ่าน state.newLeadsDemo) */
@@ -87,11 +114,13 @@ export function demoNewLeads(
   const counts: NewLeadCounts = {
     total: scoped.length, urgent: scoped.filter((l) => l.win === 'urgent').length, expired: scoped.filter((l) => l.win === 'expired').length,
   };
-  const hit = scoped.filter((l) => (!f.window || l.win === f.window) && (!q || l.name.toLowerCase().includes(q))).sort(compareNewLeads);
+  const hit = scoped.filter((l) => (!f.window || l.win === f.window) && (!q || l.chatName.toLowerCase().includes(q))).sort(compareNewLeads);
   return { rows: hit.slice(f.page * PAGE, (f.page + 1) * PAGE), total: hit.length, counts };
 }
 
-export function emptyNewLeadsText(o: { busy: boolean; filtered: boolean }): string {
+/** ข้อความแถวว่าง · โหลดไม่สำเร็จ = '' (แสดงแค่แถบ error ไม่บอกว่า "ไม่มีลูกค้า") */
+export function emptyNewLeadsText(o: { busy: boolean; filtered: boolean; failed?: boolean }): string {
   if (o.busy) return 'กำลังโหลด…';
+  if (o.failed) return '';
   return o.filtered ? 'ไม่พบลูกค้าใหม่ที่ตรงกับตัวกรอง' : 'ยังไม่มีลูกค้าใหม่ที่ทักมาใน 30 วัน';
 }
