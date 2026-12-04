@@ -196,3 +196,14 @@ export interface RfmSegJson {
 }
 /** แถวของ dsales_rfm_map: segment '' = ยังไม่มีกลุ่ม · n = ทุกคนในขอบเขต · contactable = ไม่ซื้อมา ≥ 30 วัน (จอง/ทักได้) */
 export interface RfmMapRow { segment: string; n: number | string; contactable: number | string }
+
+/* ---------- ลูกค้าใหม่ (dsales_new_leads_list / _counts) ---------- */
+/** open = ยังตอบทาง Meta ได้ · urgent = เหลือ ≤ 2 วัน · expired = เลย 7 วัน · none = ช่องทางไม่มีกรอบ (LINE ฯลฯ) */
+export type NewLeadWindow = 'open' | 'urgent' | 'expired' | 'none';
+export interface NewLeadRowJson {
+  ms_id: number | string; channel: string; page: string | null; brand: string | null; name: string | null;
+  owner_tag: string | null; owner_id: string | null; first_customer_at: string; last_customer_at: string;
+  last_customer_text: string | null; post_id: string | null; ad_title: string | null;
+  win: NewLeadWindow; hours_left: number | string | null; silent_days: number; total_count: number | string;
+}
+export interface NewLeadCountsJson { total: number | string; urgent: number | string; expired: number | string }
