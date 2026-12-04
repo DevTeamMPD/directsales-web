@@ -75,7 +75,7 @@ export function compareNewLeads(a: NewLead, b: NewLead): number {
   return b.lastAt.localeCompare(a.lastAt) || a.msId.localeCompare(b.msId);
 }
 
-/** โหมด fixture: กรอง/เรียง/แบ่งหน้าแบบเดียวกับ RPC (ข้อมูลมาจาก lib/fixtures/newLeads.ts ผ่าน state.newLeadsDemo) */
+/** โหมด fixture: กรอง/เรียง/แบ่งหน้าแบบเดียวกับ RPC (ข้อมูลตัวอย่าง fixtureNewLeads ผ่าน state.newLeadsDemo) */
 export function demoNewLeads(
   rows: ReadonlyArray<NewLeadRowJson>,
   f: { owner: string; meId: string; brand: string | null; window: string; q: string; page: number },
