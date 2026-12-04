@@ -1,9 +1,11 @@
 -- dsales: ติดตามลูกค้าใหม่ — บันทึกการติดต่อ + ส่งข้อความผ่าน worker บนแท็บ "ลูกค้าใหม่"
 -- spec docs/superpowers/specs/2026-12-04-new-leads-follow-up-design.md · แผน docs/superpowers/plans/2026-12-04-new-leads-follow-up.md
 -- ข้อห้าม: ไม่สร้างแถว dsales_leads และไม่เขียน dsales_interactions (ค่าคอม Direct Sale) — ข้อมูลติดตามอยู่ในตารางแยก ผูก ms_id
+-- 0) lock_timeout 3 วินาที: ALTER ตารางคิว/ชุดส่งที่ใช้งานอยู่ ถ้ารอ lock นานกว่านี้ให้ล้มแล้วรันใหม่ (ไม่ค้างคิวของ worker/เว็บ)
 -- 1) setting new_lead_send_window_hours = 24
--- 2) ตาราง dsales_new_lead_follow / dsales_new_lead_logs (ภายใน: RLS เปิด ไม่มี policy ไม่มี grant)
--- 3) คิว/ชุดส่ง: คอลัมน์ kind ('customer' = Direct Sale เดิม | 'new_lead') · เบอร์ / template / brand เป็น null ได้เฉพาะ new_lead
+-- 2) คิว/ชุดส่ง: คอลัมน์ kind ('customer' = Direct Sale เดิม | 'new_lead') · เบอร์ / template / brand เป็น null ได้เฉพาะ new_lead
+--    (ALTER ตารางที่ใช้งานอยู่ก่อนสร้างตารางใหม่ที่มี FK ไป auth.users — ถือ lock ตารางคิวให้สั้นที่สุด)
+-- 3) ตาราง dsales_new_lead_follow / dsales_new_lead_logs (ภายใน: RLS เปิด ไม่มี policy ไม่มี grant)
 -- 4) worker: claim (คำนำหน้าโหมดทดสอบไม่เป็น null เมื่อไม่มีชื่อ/เบอร์) · report (new_lead → log + follow ไม่เขียน interactions)
 -- 5) Direct Sale: dsales_outreach_plan แทน {โฆษณา} ด้วยค่าว่าง · dsales_outreach_batches_mine เฉพาะ kind customer
 -- 6) RPC dsales_new_lead_log / _history / _send_preview / _send (+ dsales_new_lead_send_plan ภายใน)
@@ -16,19 +18,43 @@
 --        dsales.dsales_new_leads_scoped(text, uuid, text, timestamptz); แล้วสร้าง 3 ตัวใหม่ตามส่วน 4) ของ 20261204110000_dsales_new_leads_stage.sql
 --   c) create or replace dsales_worker_claim / dsales_worker_report / dsales_outreach_plan / dsales_outreach_batches_mine ตามไฟล์นี้
 --        โดยเอาบรรทัด "-- NEW" ออกและใช้บรรทัดใน "-- OLD:" แทน (report: ลบทั้งกิ่ง elsif kind = 'new_lead')
---   d) delete from dsales.dsales_outreach_queue where kind = 'new_lead'; delete from dsales.dsales_outreach_batches where kind = 'new_lead';
+--   d) drop table dsales.dsales_new_lead_logs; drop table dsales.dsales_new_lead_follow;
+--   e) set local lock_timeout = '3s';
+--      delete from dsales.dsales_outreach_queue where kind = 'new_lead'; delete from dsales.dsales_outreach_batches where kind = 'new_lead';
 --      drop index dsales.dsales_outreach_queue_ms_pending_idx;
 --      alter table dsales.dsales_outreach_queue drop constraint dsales_outreach_queue_shape_chk, drop constraint dsales_outreach_queue_kind_chk,
 --        alter column phone_normalized set not null, drop column kind;
+--        (set not null ล้มถ้ายังเหลือแถว kind = 'new_lead' — เบอร์เป็น null — ต้อง delete ด้านบนก่อน)
 --      alter table dsales.dsales_outreach_batches drop constraint dsales_outreach_batches_shape_chk, drop constraint dsales_outreach_batches_kind_chk,
 --        alter column template_id set not null, alter column brand set not null, drop column kind;
---   e) drop table dsales.dsales_new_lead_logs; drop table dsales.dsales_new_lead_follow;
---      delete from dsales.dsales_settings where key = 'new_lead_send_window_hours';
+--        (set not null ล้มถ้ายังเหลือชุด kind = 'new_lead' ที่ไม่มี template — ต้อง delete ด้านบนก่อน)
+--   f) delete from dsales.dsales_settings where key = 'new_lead_send_window_hours';
+
+set local lock_timeout = '3s';
 
 -- 1) ห้อง Facebook/Instagram ต้องมีข้อความลูกค้าภายในกี่ชั่วโมงจึงส่งได้ (spec ข้อ 6: เริ่ม 24 ทดสอบจริงแล้วค่อยขยายเป็น 168)
 insert into dsales.dsales_settings (key, value) values ('new_lead_send_window_hours', '24'::jsonb) on conflict (key) do nothing;
 
--- 2) ตารางติดตาม (ไม่มี FK ไป dsales_new_leads: ห้องหลุดจาก Segment หลัง 30 วันแต่ประวัติต้องอยู่)
+-- 2) คิว/ชุดส่งเดิมรองรับห้องที่ไม่มีเบอร์ (แถวเดิมทั้งหมด = customer)
+alter table dsales.dsales_outreach_queue add column if not exists kind text not null default 'customer';
+alter table dsales.dsales_outreach_queue alter column phone_normalized drop not null;
+alter table dsales.dsales_outreach_queue drop constraint if exists dsales_outreach_queue_kind_chk;
+alter table dsales.dsales_outreach_queue add constraint dsales_outreach_queue_kind_chk check (kind in ('customer', 'new_lead'));
+alter table dsales.dsales_outreach_queue drop constraint if exists dsales_outreach_queue_shape_chk;
+alter table dsales.dsales_outreach_queue add constraint dsales_outreach_queue_shape_chk
+  check ((kind = 'customer' and phone_normalized is not null) or (kind = 'new_lead' and lead_id is null));
+-- already_queued ของลูกค้าใหม่ + คอลัมน์ queued ของรายการ หาตาม ms_id
+create index if not exists dsales_outreach_queue_ms_pending_idx on dsales.dsales_outreach_queue (ms_id) where status in ('queued', 'sending');
+
+alter table dsales.dsales_outreach_batches add column if not exists kind text not null default 'customer';
+alter table dsales.dsales_outreach_batches alter column template_id drop not null, alter column brand drop not null;
+alter table dsales.dsales_outreach_batches drop constraint if exists dsales_outreach_batches_kind_chk;
+alter table dsales.dsales_outreach_batches add constraint dsales_outreach_batches_kind_chk check (kind in ('customer', 'new_lead'));
+alter table dsales.dsales_outreach_batches drop constraint if exists dsales_outreach_batches_shape_chk;
+alter table dsales.dsales_outreach_batches add constraint dsales_outreach_batches_shape_chk
+  check (kind = 'new_lead' or (template_id is not null and brand is not null));
+
+-- 3) ตารางติดตาม (ไม่มี FK ไป dsales_new_leads: ห้องหลุดจาก Segment หลัง 30 วันแต่ประวัติต้องอยู่)
 create table if not exists dsales.dsales_new_lead_follow (
   ms_id bigint primary key,
   status text not null default 'new' check (status in ('new', 'following', 'callback', 'lost', 'unreachable', 'won')),
@@ -63,25 +89,6 @@ create index if not exists dsales_new_lead_logs_ms_idx on dsales.dsales_new_lead
 create index if not exists dsales_new_lead_logs_outreach_idx on dsales.dsales_new_lead_logs (outreach_id) where outreach_id is not null;
 alter table dsales.dsales_new_lead_logs enable row level security;
 revoke all on table dsales.dsales_new_lead_logs from public, anon, authenticated;
-
--- 3) คิว/ชุดส่งเดิมรองรับห้องที่ไม่มีเบอร์ (แถวเดิมทั้งหมด = customer)
-alter table dsales.dsales_outreach_queue add column if not exists kind text not null default 'customer';
-alter table dsales.dsales_outreach_queue alter column phone_normalized drop not null;
-alter table dsales.dsales_outreach_queue drop constraint if exists dsales_outreach_queue_kind_chk;
-alter table dsales.dsales_outreach_queue add constraint dsales_outreach_queue_kind_chk check (kind in ('customer', 'new_lead'));
-alter table dsales.dsales_outreach_queue drop constraint if exists dsales_outreach_queue_shape_chk;
-alter table dsales.dsales_outreach_queue add constraint dsales_outreach_queue_shape_chk
-  check ((kind = 'customer' and phone_normalized is not null) or (kind = 'new_lead' and lead_id is null));
--- already_queued ของลูกค้าใหม่ + คอลัมน์ queued ของรายการ หาตาม ms_id
-create index if not exists dsales_outreach_queue_ms_pending_idx on dsales.dsales_outreach_queue (ms_id) where status in ('queued', 'sending');
-
-alter table dsales.dsales_outreach_batches add column if not exists kind text not null default 'customer';
-alter table dsales.dsales_outreach_batches alter column template_id drop not null, alter column brand drop not null;
-alter table dsales.dsales_outreach_batches drop constraint if exists dsales_outreach_batches_kind_chk;
-alter table dsales.dsales_outreach_batches add constraint dsales_outreach_batches_kind_chk check (kind in ('customer', 'new_lead'));
-alter table dsales.dsales_outreach_batches drop constraint if exists dsales_outreach_batches_shape_chk;
-alter table dsales.dsales_outreach_batches add constraint dsales_outreach_batches_shape_chk
-  check (kind = 'new_lead' or (template_id is not null and brand is not null));
 
 -- 4a) worker claim: เหมือนเดิมทุกบรรทัด ยกเว้นคำนำหน้าโหมดทดสอบ
 create or replace function dsales.dsales_worker_claim(p_worker text)
@@ -296,7 +303,10 @@ begin
           case when p_status = 'won' then coalesce(p_closed_at, v_today) end, clock_timestamp(), v_rep, now())
   on conflict (ms_id) do update set
     status = excluded.status, callback_date = excluded.callback_date, interest = coalesce(excluded.interest, t.interest),
-    closed_bills = excluded.closed_bills, closed_amount = excluded.closed_amount, closed_at = excluded.closed_at,
+    -- บันทึก won ซ้ำ (เดิม won อยู่แล้ว): ค่าที่ไม่ได้ส่งมาคงของเดิม (วันที่ปิดไม่รีเซ็ตเป็นวันนี้)
+    closed_bills = case when excluded.status = 'won' and t.status = 'won' and p_bills is null then t.closed_bills else excluded.closed_bills end,
+    closed_amount = case when excluded.status = 'won' and t.status = 'won' then coalesce(p_amount, t.closed_amount) else excluded.closed_amount end,
+    closed_at = case when excluded.status = 'won' and t.status = 'won' and p_closed_at is null then t.closed_at else excluded.closed_at end,
     last_contact_at = excluded.last_contact_at, last_rep_id = excluded.last_rep_id, updated_at = now()
   returning * into f;
 
@@ -333,6 +343,7 @@ revoke all on function dsales.dsales_new_lead_history(bigint) from public, anon;
 grant execute on function dsales.dsales_new_lead_history(bigint) to authenticated;
 
 -- 6c) แผนส่ง (ภายใน): ข้อความหลังแทนค่า + เหตุผลข้าม · p_actor = เซลล์ที่ส่งในนาม · p_any = หัวหน้าที่ไม่ได้ view-as (ส่งได้ทุกห้อง)
+-- ห้องที่ผู้เรียกไม่มีสิทธิ์เห็น (not_owner / not_found เมื่อไม่ใช่ p_any) คืนแค่ ms_id + skip · ไม่ใช่หัวหน้า: not_found รายงานเป็น not_owner (กันไล่เดา id)
 -- ลำดับเหตุผล: not_found → not_owner → closed (won) → wrong_brand (มี template แต่คนละแบรนด์) → already_queued (คิวใดก็ได้ของห้องนี้)
 --             → no_room → window_closed (ห้อง expired หรือ FB/IG ที่ลูกค้าไม่ได้ทักภายใน new_lead_send_window_hours — แบบ dsales_outreach_room)
 create or replace function dsales.dsales_new_lead_send_plan(p_ms bigint[], p_template uuid, p_text text, p_actor uuid, p_any boolean)
@@ -344,6 +355,7 @@ declare
   t dsales.dsales_templates; n dsales.dsales_new_leads;
   v_body text; v_id bigint; v_skip text; v_msg text;
   v_rms bigint; v_ch text; v_page text; v_cust text; v_expired boolean; v_last timestamptz;
+  v_admin boolean := dsales.dsales_is_admin();
 begin
   if p_template is not null then
     select * into t from dsales.dsales_templates x where x.id = p_template and x.active;
@@ -380,6 +392,11 @@ begin
           v_skip := 'window_closed';
         end if;
       end if;
+    end if;
+    if not p_any and v_skip in ('not_found', 'not_owner') then
+      return query select v_id, null::text, null::text, null::text, null::text, null::text, null::text,
+                          case when v_skip = 'not_found' and v_admin then 'not_found' else 'not_owner' end;
+      continue;
     end if;
     if v_skip is null then
       v_msg := replace(replace(replace(replace(v_body,
@@ -449,7 +466,7 @@ drop function if exists dsales.dsales_new_leads_list(text, text, text, text, int
 drop function if exists dsales.dsales_new_leads_scoped(text, uuid, text, timestamptz);
 
 -- เหมือน 20261204110000 + สถานะติดตาม · ตัดห้องปิดการขาย (won) · sort_rank 3 = ไม่สนใจ/ติดต่อไม่ได้ (ท้ายสุด)
--- is_today = นัดวันนี้หรือเลยนัด (เวลาไทย) · queued = มีข้อความลูกค้าใหม่รอส่ง/กำลังส่ง
+-- is_today = นัดวันนี้หรือเลยนัด (เวลาไทย) · queued = มีคิวใดก็ได้ของห้องนี้รอส่ง/กำลังส่ง (ตรงกับ already_queued ของ send_plan)
 create function dsales.dsales_new_leads_scoped(p_mode text, p_uid uuid, p_brand text, p_now timestamptz default now())
 returns table(ms_id bigint, channel text, page text, brand text, name text, owner_tag text, owner_id uuid,
               first_customer_at timestamptz, last_customer_at timestamptz, last_customer_text text, post_id text, ad_title text,
@@ -457,7 +474,7 @@ returns table(ms_id bigint, channel text, page text, brand text, name text, owne
               follow_status text, callback_date date, interest text, last_contact_at timestamptz, last_rep_id uuid,
               queued boolean, is_closed boolean, is_today boolean)
 language sql stable security definer set search_path = dsales, public as $$
-  with cfg as (
+  with cfg as materialized (
     select coalesce((dsales.dsales_setting('new_lead_window_days') #>> '{}')::numeric, 7) as wd,
            coalesce((dsales.dsales_setting('new_lead_urgent_days') #>> '{}')::numeric, 2) as ud,
            coalesce(dsales.dsales_setting('new_lead_window_channels'), '["Facebook", "Instagram"]'::jsonb) as ch
@@ -468,7 +485,7 @@ language sql stable security definer set search_path = dsales, public as $$
          case when fs.st in ('lost', 'unreachable') then 3 when w.win = 'none' then 1 when w.win = 'expired' then 2 else 0 end,
          fs.st, f.callback_date, f.interest, f.last_contact_at, f.last_rep_id,
          exists (select 1 from dsales.dsales_outreach_queue q
-                 where q.ms_id = n.ms_id and q.kind = 'new_lead' and q.status in ('queued', 'sending')),
+                 where q.ms_id = n.ms_id and q.status in ('queued', 'sending')),
          fs.st in ('lost', 'unreachable'),
          coalesce(fs.st = 'callback' and f.callback_date <= (p_now at time zone 'Asia/Bangkok')::date, false)
   from dsales.dsales_new_leads n
