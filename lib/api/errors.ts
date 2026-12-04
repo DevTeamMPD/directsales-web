@@ -46,6 +46,13 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   invalid_owner: 'ตัวเลือกเจ้าของไม่ถูกต้อง',
   invalid_window: 'ตัวกรองเวลาตอบไม่ถูกต้อง',
   invalid_stage: 'ตัวกรองสถานะดีลไม่ถูกต้อง',
+  // ติดตามลูกค้าใหม่ (dsales_new_lead_log / _send / p_follow)
+  invalid_follow: 'ตัวกรองการติดตามไม่ถูกต้อง',
+  invalid_type: 'ช่องทางการติดต่อไม่ถูกต้อง',
+  callback_required: 'เลือกวันที่นัดติดต่อก่อนบันทึก',
+  note_required: 'ใส่เหตุผลในหมายเหตุก่อนบันทึก',
+  invalid_amount: 'ยอดที่ปิดได้ต้องเป็นตัวเลขไม่ติดลบ',
+  message_required: 'พิมพ์ข้อความหรือเลือก template ก่อนส่ง',
 };
 
 /** fetch ล้ม / offline: Chrome "Failed to fetch", Firefox "NetworkError when attempting…", Safari "Load failed", Node "fetch failed" */

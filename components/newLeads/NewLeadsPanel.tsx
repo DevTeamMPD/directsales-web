@@ -75,7 +75,7 @@ export function NewLeadsPanel({ shared }: { shared: { owner: string; counts: New
     let alive = true;
     setLoading(true);
     setData((d) => ({ ...d, err: '' }));
-    getNewLeads({ owner, brand: b || null, window: win, stage, search: qKey, offset: page * PAGE })
+    getNewLeads({ owner, brand: b || null, window: win, stage, follow: '', search: qKey, offset: page * PAGE })
       .then((rows) => {
         if (alive && clampPage(page, rows.length) !== page) {
           setPage((p) => (p === page ? clampPage(p, 0) : p)); // หน้าเกินท้าย (รายการหดระหว่างดู) → ถอยหนึ่งหน้า (โหลดซ้ำเอง)

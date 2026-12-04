@@ -202,11 +202,41 @@ export interface RfmMapRow { segment: string; n: number | string; contactable: n
 export type NewLeadWindow = 'open' | 'urgent' | 'expired' | 'none';
 /** สถานะดีลจาก tag ห้อง hot_* / warm_* / cold_* ที่เซลล์ติดใน JST (ไม่ใช่กลุ่ม RFM) · null = ยังไม่มีสถานะ */
 export type NewLeadStage = 'hot' | 'warm' | 'cold';
+/**
+ * follow_* = สถานะติดตามของห้อง (dsales_new_lead_follow — ไม่มีบันทึก = new) · ฟิลด์ follow เป็น optional:
+ * ข้อมูลตัวอย่าง/แถวเก่าที่ไม่มีฟิลด์ = ยังไม่ติดตาม · queued = มีข้อความลูกค้าใหม่รอส่ง/กำลังส่ง
+ */
 export interface NewLeadRowJson {
   ms_id: number | string; channel: string; page: string | null; brand: string | null; name: string | null;
   owner_tag: string | null; owner_id: string | null; first_customer_at: string; last_customer_at: string;
   last_customer_text: string | null; post_id: string | null; ad_title: string | null;
   stage: NewLeadStage | null; stage_tag: string | null;
-  win: NewLeadWindow; hours_left: number | string | null; silent_days: number; total_count: number | string;
+  win: NewLeadWindow; hours_left: number | string | null; silent_days: number;
+  follow_status?: LeadStatus; callback_date?: string | null; interest?: string | null; last_contact_at?: string | null;
+  last_rep_name?: string | null; queued?: boolean;
+  total_count: number | string;
 }
-export interface NewLeadCountsJson { total: number | string; urgent: number | string; expired: number | string; hot: number | string }
+/** todo = ยังไม่ติดต่อ · today = นัดวันนี้หรือเลยนัด (urgent / expired ไม่นับห้องไม่สนใจ/ติดต่อไม่ได้) */
+export interface NewLeadCountsJson {
+  total: number | string; urgent: number | string; expired: number | string; hot: number | string; todo?: number | string; today?: number | string;
+}
+/** แถว dsales_new_lead_follow ที่ dsales_new_lead_log คืน */
+export interface NewLeadFollowJson {
+  ms_id: number | string; status: LeadStatus; callback_date: string | null; interest: string | null; closed_bills: string[];
+  closed_amount: number | string | null; closed_at: string | null; last_contact_at: string | null; last_rep_id: string | null; updated_at: string;
+}
+/** แถวของ dsales_new_lead_history (ใหม่สุดก่อน) · logged_by = หัวหน้าที่บันทึกแทน (null = เซลล์บันทึกเอง) · outreach_id = แถวที่ worker ส่ง */
+export interface NewLeadLogJson {
+  id: string; type: ContactType; result: string | null; note: string | null; status_after: LeadStatus; due: string | null;
+  rep_id: string; rep_name: string | null; logged_by: string | null; logged_by_name: string | null; outreach_id: string | null; created_at: string;
+}
+/** โหมด fixture: บันทึกของทุกห้องใน state เดียว (state.newLeadLogsDemo) */
+export type NewLeadDemoLogJson = NewLeadLogJson & { ms_id: string };
+/** เหตุผลที่ห้องไม่เข้าคิว (dsales_new_lead_send_plan) */
+export type NewLeadSendSkip = 'not_found' | 'not_owner' | 'closed' | 'wrong_brand' | 'already_queued' | 'no_room' | 'window_closed';
+export interface NewLeadPreviewRow {
+  ms_id: number | string; name: string | null; brand: string | null; page: string | null; provider: string | null; chat_name: string | null;
+  message: string | null; skip: NewLeadSendSkip | null;
+}
+/** batch_id = null เมื่อไม่มีห้องเข้าคิวเลย */
+export interface NewLeadSendResult { batch_id: string | null; queued: number; skipped: Array<{ ms_id: number | string; reason: NewLeadSendSkip }> }
