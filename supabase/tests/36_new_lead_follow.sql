@@ -1,7 +1,7 @@
 begin;
 -- ติดตามลูกค้าใหม่ (20261204120000). Rolled back.
 -- ห้องปลอม ms_id ติดลบ (เจ้าของ = s1 เว้นแต่ระบุ) · เวลา = ข้อความล่าสุดของลูกค้า
---  -9301 FB 2 ชม. โฆษณา 'VDO ทดสอบ'          -9302 FB 3 วัน (เลยกรอบส่ง 24 ชม.)     -9303 LINE ไม่มีชื่อ 10 วัน
+--  -9301 FB 2 ชม. โฆษณา 'VDO ทดสอบ'          -9302 FB 3 วัน (เลยกรอบส่ง 24 ชม. ที่ test ตั้งเอง)     -9303 LINE ไม่มีชื่อ 10 วัน
 --  -9304 FB 2 ชม. ของ s2                      -9305 FB 2 ชม. ไม่มีเจ้าของ            -9306 FB 2 ชม. (จะปิดการขาย)
 --  -9307 LINE Host Tail 5 วัน                 -9308 FB 1 วัน ไม่มีห้องใน iim          -9309 FB 8 วัน (หลุดกรอบ → ไม่สนใจ)
 --  -9310 FB 2 ชม. ไม่มีเจ้าของ (หัวหน้าส่ง)    -9399 ไม่อยู่ในลูกค้าใหม่
@@ -27,7 +27,7 @@ begin
   assert has_function_privilege('authenticated', 'dsales.dsales_new_lead_send(bigint[],uuid,text,uuid)', 'execute'), 'send rpc granted';
   assert not has_function_privilege('authenticated', 'dsales.dsales_new_lead_send_plan(bigint[],uuid,text,uuid,boolean)', 'execute'), 'send plan is internal';
   assert has_function_privilege('authenticated', 'dsales.dsales_new_leads_list(text,text,text,text,integer,integer,text,text)', 'execute'), 'list (8 args) granted';
-  assert (dsales.dsales_setting('new_lead_send_window_hours') #>> '{}')::int = 24, 'new_lead_send_window_hours = 24';
+  assert (dsales.dsales_setting('new_lead_send_window_hours') #>> '{}')::int = 168, 'new_lead_send_window_hours = 168 (7 วัน, 20261204130000)';
 
   -- 1) ผู้ใช้ + คิวสะอาด + settings (ทั้งหมด rollback)
   select user_id, display_name into v_admin, v_admin_name from dsales.dsales_members where role = 'admin' and active order by created_at limit 1;

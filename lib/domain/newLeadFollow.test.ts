@@ -81,7 +81,7 @@ describe('log form (popup บันทึกของลูกค้าใหม
 describe('send preview (โหมด fixture แบบเดียวกับ dsales_new_lead_send_plan)', () => {
   const rows = [
     row({ ms_id: 1, name: 'แพรวา', ad_title: 'VDO3' }),
-    row({ ms_id: 2, name: 'Mild', last_customer_at: at(30) }),
+    row({ ms_id: 2, name: 'Mild', last_customer_at: at(200) }),
     row({ ms_id: 3, name: 'Nok', queued: true }),
     row({ ms_id: 4, name: 'แม่ข้าวปั้น', channel: 'Line', last_customer_at: at(240), win: 'none', hours_left: null }),
     row({ ms_id: 5, name: 'Ton', owner_id: 'r1', brand: 'hosttail', page: 'Host Tail' }),
@@ -111,8 +111,8 @@ describe('send preview (โหมด fixture แบบเดียวกับ d
   it('typed text wins over the template; wrong brand only with a template; admin may send to any room', () => {
     expect(demoNewLeadPreview(rows, ['5'], { ...opt, any: true })[0].skip).toBe('wrong_brand');
     expect(demoNewLeadPreview(rows, ['5'], { ...opt, any: true, template: null, text: 'ทดสอบ {ชื่อ}' })[0]).toMatchObject({ skip: null, message: 'ทดสอบ Ton' });
-    expect(demoNewLeadPreview(rows, ['2'], { ...opt, windowHours: 168 })[0].skip).toBeNull();
-    expect(nlSkipText('window_closed')).toBe('เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 24 ชม.)');
+    expect(demoNewLeadPreview(rows, ['2'], { ...opt, windowHours: 240 })[0].skip).toBeNull();
+    expect(nlSkipText('window_closed')).toBe('เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 7 วัน)');
     expect(nlSkipText('weird')).toBe('ส่งไม่ได้');
     expect(nlSkipText(null)).toBe('');
   });

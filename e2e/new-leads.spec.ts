@@ -299,15 +299,15 @@ test('new-lead follow: send one room with a template', async ({ page }) => {
 for (const size of [{ tag: 'desktop', width: 1440, height: 900 }, { tag: 'mobile', width: 390, height: 844 }]) {
   test(`new-lead follow: batch send with skipped rooms (${size.tag})`, async ({ page }) => {
     await openNewTab(page, size);
-    for (const ms of [990002, 990003, 990004]) await page.locator(`input[data-nl-sel="${ms}"]`).check();
+    for (const ms of [990005, 990003, 990004]) await page.locator(`input[data-nl-sel="${ms}"]`).check();
     await expect(page.locator('#sel-bar')).toContainText('เลือก 3 ห้อง');
     await expect(page.locator('#sel-send')).toBeEnabled();
     await page.locator('#sel-send').click();
     await page.locator('#nl-send-text').fill('สวัสดีค่ะ {ชื่อ}');
-    // Mild ทักมาเกิน 24 ชม. (FB) · Nok มีข้อความรอส่ง · แม่น้องข้าวปั้น (LINE) ส่งได้
+    // Ploy ทักมาเกิน 7 วัน (FB) · Nok มีข้อความรอส่ง · แม่น้องข้าวปั้น (LINE) ส่งได้
     await expect(page.locator('#nl-send-summary')).toHaveText('จะส่ง 1 ห้อง · ข้าม 2 ห้อง');
-    await expect(page.locator('#nl-skip-list [data-skip="990002"]')).toContainText('Mild Ch.');
-    await expect(page.locator('#nl-skip-list [data-skip="990002"]')).toContainText('เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 24 ชม.)');
+    await expect(page.locator('#nl-skip-list [data-skip="990005"]')).toContainText('Ploy P.');
+    await expect(page.locator('#nl-skip-list [data-skip="990005"]')).toContainText('เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 7 วัน)');
     await expect(page.locator('#nl-skip-list [data-skip="990003"]')).toContainText('มีข้อความรอส่งอยู่แล้ว');
     await expect(page.locator('#nl-send-list [data-preview="990004"]')).toContainText('สวัสดีค่ะ แม่น้องข้าวปั้น');
     await expect(page.locator('#nl-send-go')).toHaveText('ส่ง 1 ห้อง');

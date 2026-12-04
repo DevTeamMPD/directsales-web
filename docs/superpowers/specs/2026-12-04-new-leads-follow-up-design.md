@@ -65,7 +65,7 @@
 
 ### Settings ใหม่
 
-- `new_lead_send_window_hours` = `24` — ห้อง Facebook/Instagram ต้องมีข้อความลูกค้าภายในกี่ชั่วโมงจึงส่งได้ (ดูข้อ 6)
+- `new_lead_send_window_hours` = `168` (เดิม 24, แก้ 2026-12-04) — ห้อง Facebook/Instagram ต้องมีข้อความลูกค้าภายในกี่ชั่วโมงจึงส่งได้ (ดูข้อ 6)
 
 ### RPC (security definer + `dsales_uid()` + grant `authenticated` เฉพาะตัวที่หน้าเว็บเรียก)
 
@@ -98,7 +98,7 @@
 ## 6. กรอบเวลาส่งของ Facebook/Instagram (ความเสี่ยง)
 
 - ระบบส่งเดิมข้ามห้อง FB/IG ที่ลูกค้าไม่ได้ทักใน 24 ชม. (`window_closed`) · กรอบ 7 วันของ Meta (human agent) **ยังไม่เคยทดสอบว่าส่งผ่าน JST ได้จริง**
-- จึงตั้ง `new_lead_send_window_hours = 24` ก่อน · หลัง deploy ทดสอบส่งจริง 1–2 ห้องที่ลูกค้าเงียบ 1–6 วัน ถ้าผ่านค่อยแก้เป็น `168` (ไม่ต้องแก้โค้ด)
+- เดิมตั้ง `new_lead_send_window_hours = 24` ไว้ก่อน · **2026-12-04 ผู้ใช้ยืนยันให้ใช้ 7 วัน** (JST ส่งได้ในกรอบ 7 วันของ Meta เหมือน Direct Sale ที่ใช้ `meta_window_hours` 168) → migration `20261204130000_dsales_new_lead_window_7d.sql` ตั้งเป็น `168` และข้อความในเว็บเปลี่ยนเป็น "7 วัน"
 - ห้องที่เลยกรอบ: ปุ่มส่งยังกดได้แต่ตัวอย่างบอก "เลยกรอบส่งของ Meta" และไม่เข้าคิว
 - LINE / TikTok / WebChat ส่งได้ไม่จำกัดกรอบ (ตามกติกาเดิมของ `dsales_outreach_room`)
 

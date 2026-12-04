@@ -227,7 +227,7 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
             ) : null}
           </>
         )}
-        <p className="help">ส่งทีละข้อความผ่าน JST ในนามแอดมินของร้าน · ไม่เข้า Direct Sale และไม่นับค่าคอม · Facebook/Instagram ส่งได้เฉพาะห้องที่ลูกค้าทักมาไม่เกิน 24 ชม.</p>
+        <p className="help">ส่งทีละข้อความผ่าน JST ในนามแอดมินของร้าน · ไม่เข้า Direct Sale และไม่นับค่าคอม · Facebook/Instagram ส่งได้เฉพาะห้องที่ลูกค้าทักมาไม่เกิน 7 วัน</p>
       </div>
       <div className="modal-f">
         <button className="btn" data-close>ยกเลิก</button>

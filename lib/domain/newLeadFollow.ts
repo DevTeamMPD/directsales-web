@@ -72,7 +72,7 @@ export const NL_SKIP_TEXT: Readonly<Record<NewLeadSendSkip, string>> = {
   wrong_brand: 'template คนละแบรนด์กับเพจของห้องนี้',
   already_queued: 'มีข้อความรอส่งอยู่แล้ว',
   no_room: 'ไม่พบห้องแชตใน JST',
-  window_closed: 'เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 24 ชม.)',
+  window_closed: 'เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 7 วัน)',
 };
 export const nlSkipText = (s: string | null | undefined): string =>
   s && Object.prototype.hasOwnProperty.call(NL_SKIP_TEXT, s) ? NL_SKIP_TEXT[s as NewLeadSendSkip] : s ? 'ส่งไม่ได้' : '';
@@ -169,7 +169,7 @@ export function demoNewLeadPreview(
 ): NewLeadPreviewRow[] {
   const body = o.text.trim() || o.template?.body || '';
   const now = Date.parse(`${o.today}T12:00:00+07:00`);
-  const win = (o.windowHours ?? 24) * 3600_000;
+  const win = (o.windowHours ?? 168) * 3600_000;
   const out = [...new Set(ids)].map((id): NewLeadPreviewRow => {
     const r = rows.find((x) => String(x.ms_id) === id);
     let skip: NewLeadSendSkip | null = null;
