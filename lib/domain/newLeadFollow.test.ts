@@ -63,6 +63,15 @@ describe('log form (popup บันทึกของลูกค้าใหม
     expect(nlLogDoneText('won')).toBe('ปิดการขายแล้ว ห้องนี้ออกจากรายการลูกค้าใหม่');
     expect(nlLogDoneText('following')).toBe('บันทึกแล้ว');
   });
+  it('re-logging a room that is already won: close date left at the default = null (DB keeps the old one), edited date is sent', () => {
+    const f = initialNlLogForm(mapNewLead(row({ follow_status: 'won' })), 'chat', today);
+    expect(f.closed).toBe(today);
+    const won = { followStatus: 'won', today } as const;
+    expect(buildNlLog({ ...f, status: 'won' }, '1', won).closedAt).toBeNull();
+    expect(buildNlLog({ ...f, status: 'won', closed: '2026-11-01' }, '1', won).closedAt).toBe('2026-11-01');
+    expect(buildNlLog({ ...f, status: 'won' }, '1', { followStatus: 'following', today }).closedAt).toBe(today);
+    expect(buildNlLog({ ...f, status: 'following' }, '1', won).closedAt).toBeNull();
+  });
   it('last contact line', () => {
     expect(lastContactText(mapNewLead(row({ last_contact_at: '2026-11-03T09:00:00Z', last_rep_name: 'Dev MPD' })))).toBe('ติดต่อล่าสุด: Dev MPD · 3/11/2026 16:00');
     expect(lastContactText(mapNewLead(row({})))).toBe('');

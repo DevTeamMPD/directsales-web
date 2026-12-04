@@ -40,7 +40,7 @@ export function NewLeadLogModal({ lead: l, type, onDone }: { lead: NewLead; type
       focusField(bad.field);
       return;
     }
-    const input = buildNlLog(f, l.msId);
+    const input = buildNlLog(f, l.msId, { followStatus: l.followStatus, today });
     const done = nlLogDoneText(input.status);
     if (!live) {
       const who = nlWho({ ownerId: l.ownerId, meId, forUser, reps, at: demoNowIso(today) });

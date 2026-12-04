@@ -42,14 +42,19 @@ export function validateNlLog(f: NlLogForm, today: string): { msg: string; field
   return null;
 }
 
-/** ฟอร์ม → อาร์กิวเมนต์ dsales_new_lead_log (ข้อมูลปิดการขายส่งเฉพาะสถานะ won · ช่องบิลว่าง = null ให้ DB คงบิลเดิมของห้องที่ won แล้ว) */
-export function buildNlLog(f: NlLogForm, msId: string): NewLeadLogInput {
+/**
+ * ฟอร์ม → อาร์กิวเมนต์ dsales_new_lead_log (ข้อมูลปิดการขายส่งเฉพาะสถานะ won · ช่องบิลว่าง = null ให้ DB คงบิลเดิมของห้องที่ won แล้ว)
+ * prev = สถานะของห้องตอนเปิดฟอร์ม + วันนี้ (ค่าเริ่มของวันที่ปิด): ห้องที่ won อยู่แล้วและวันที่ปิดยังเป็นค่าเริ่ม → closedAt null ให้ DB คงวันที่ปิดเดิม
+ */
+export function buildNlLog(f: NlLogForm, msId: string, prev?: { followStatus: LeadStatus; today: string }): NewLeadLogInput {
   const won = f.status === 'won';
   const bills = won ? splitBills(f.bills) : [];
+  const keepClosed = prev?.followStatus === 'won' && f.closed === prev.today;
   return {
     msId, type: f.type, result: f.result, note: f.note.trim(), status: f.status,
     callback: f.status === 'callback' ? f.callback : null, interest: f.interest.trim(),
-    bills: won && !bills.length ? null : bills, amount: won && f.amount.trim() ? Number(f.amount) : null, closedAt: won ? f.closed || null : null,
+    bills: won && !bills.length ? null : bills, amount: won && f.amount.trim() ? Number(f.amount) : null,
+    closedAt: won && !keepClosed ? f.closed || null : null,
   };
 }
 

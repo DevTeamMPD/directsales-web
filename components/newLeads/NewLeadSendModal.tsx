@@ -14,8 +14,8 @@ import { activeTemplates, channelLabel, workerBanners } from '@/lib/domain/outre
 import { useActions, useAppState, useModalSeq } from '@/lib/state/AppProvider';
 import { useActor } from '@/lib/state/useActor';
 
-/** พิมพ์แล้วรอเท่านี้ก่อนสร้างตัวอย่างใหม่ (ไม่ยิง RPC ทุกตัวอักษร) */
-const PREVIEW_DEBOUNCE_MS = 400;
+/** พิมพ์แล้วรอเท่านี้ก่อนสร้างตัวอย่างใหม่ (ไม่ยิง RPC ทุกตัวอักษร — RPC ตรวจได้ถึง 50 ห้องต่อครั้งบน DB จริง) */
+const PREVIEW_DEBOUNCE_MS = 900;
 /** แสดงข้อความเต็มของ 5 ห้องแรก ที่เหลือพับไว้ */
 const EXPANDED = 5;
 
@@ -89,7 +89,7 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
   const template = templates?.find((t) => t.id === templateId) ?? null;
   const tplId = template?.id ?? null;
 
-  // พิมพ์เสร็จ 400 ms แล้วค่อยสร้างตัวอย่าง (เลือก template = ตั้งทันที)
+  // พิมพ์เสร็จ 900 ms แล้วค่อยสร้างตัวอย่าง (เลือก template = ตั้งทันที)
   useEffect(() => {
     if (text === textKey) return;
     const t = setTimeout(() => setTextKey(text), PREVIEW_DEBOUNCE_MS);
