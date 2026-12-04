@@ -127,7 +127,7 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
   const sheetCount = newLeadsSheetCount({ stage, isAdmin, forUser, pick });
   const emptyText = emptyNewLeadsText({ busy, filtered, failed });
   const pageState = nlPageCheck(sel, rows);
-  const bar = selectionBar(sel.size, max);
+  const bar = selectionBar(sel.size, max, 'ห้อง');
   useEffect(() => {
     if (headBox.current) headBox.current.indeterminate = pageState === 'some';
   }, [pageState]);
@@ -150,7 +150,7 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
   const openHistory = (l: NewLead) => openModal(<NewLeadHistoryModal lead={l} onLog={() => openLog(l)} />, 'sm');
   const openSend = (leads: NewLead[]) => openModal(<NewLeadSendModal leads={leads} onSent={() => { setSel(new Map()); bump(); }} />);
   const onRowClick = (e: MouseEvent<HTMLTableRowElement>, l: NewLead) => {
-    if ((e.target as HTMLElement).closest('button, a, input, label, select, summary, .sel-col')) return;
+    if ((e.target as HTMLElement).closest('button, a, input, label, select, summary, .sel-col, .c-act')) return;
     openHistory(l);
   };
 
@@ -220,7 +220,7 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
                 <input ref={headBox} type="checkbox" id="nl-sel-page" aria-label="เลือกทุกแถวในหน้านี้" disabled={!rows.length}
                   checked={pageState === 'all' && rows.length > 0} onChange={(e) => setSel((m) => nlSetPage(m, rows, e.target.checked))} />
               </th>
-              <th>ชื่อแชต</th><th>ช่องทาง</th><th>เวลาตอบ</th><th>การติดตาม</th><th>สถานะดีล</th><th>มาจากโฆษณา</th><th>ข้อความล่าสุดของลูกค้า</th><th>tag</th><th></th>
+              <th>ชื่อแชต</th><th>ช่องทาง</th><th>เวลาตอบ</th><th>การติดตาม</th><th>สถานะดีล</th><th>มาจากโฆษณา</th><th>ข้อความล่าสุดของลูกค้า</th><th>tag</th><th><span className="sr-only">บันทึก / ส่งข้อความ</span></th>
             </tr>
           </thead>
           <tbody>
@@ -287,7 +287,7 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
           {filterFields}
         </FilterSheet>
       ) : null}
-      <SelectionBar count={sel.size} max={max} onClear={() => setSel(new Map())} onSend={() => { if (bar.canSend) openSend([...sel.values()]); }} />
+      <SelectionBar count={sel.size} max={max} unit="ห้อง" onClear={() => setSel(new Map())} onSend={() => { if (bar.canSend) openSend([...sel.values()]); }} />
     </>
   );
 }

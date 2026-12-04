@@ -67,7 +67,7 @@ export const NL_SKIP_TEXT: Readonly<Record<NewLeadSendSkip, string>> = {
   wrong_brand: 'template คนละแบรนด์กับเพจของห้องนี้',
   already_queued: 'มีข้อความรอส่งอยู่แล้ว',
   no_room: 'ไม่พบห้องแชตใน JST',
-  window_closed: 'เลยกรอบส่งของ Meta',
+  window_closed: 'เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 24 ชม.)',
 };
 export const nlSkipText = (s: string | null | undefined): string =>
   s && Object.prototype.hasOwnProperty.call(NL_SKIP_TEXT, s) ? NL_SKIP_TEXT[s as NewLeadSendSkip] : s ? 'ส่งไม่ได้' : '';

@@ -41,7 +41,8 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
   const [text, setText] = useState('');
   const [textKey, setTextKey] = useState('');
   const [livePreview, setLivePreview] = useState<{ key: string; rows: NewLeadPreviewRow[] } | null>(null);
-  const [err, setErr] = useState('');
+  const [tplErr, setTplErr] = useState('');
+  const [previewErr, setPreviewErr] = useState('');
   const [sending, setSending] = useState(false);
   const [liveWorker, setLiveWorker] = useState<WorkerStatus | null>(null);
   const workerWarns = workerBanners(live ? liveWorker : outreachDemo?.worker).filter((b) => b.kind === 'warn').map((b) => b.text);
@@ -65,13 +66,14 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
   useEffect(() => {
     if (!live) return;
     let alive = true;
+    setTplErr('');
     getTemplates(brand).then(
       (list) => {
         if (alive) setLiveTemplates({ brand, list: list || [] });
       },
       (e: unknown) => {
         if (!alive || handleAuthError(e)) return;
-        setErr('โหลด template ไม่สำเร็จ: ' + errorMessage(e));
+        setTplErr('โหลด template ไม่สำเร็จ: ' + errorMessage(e));
         setLiveTemplates({ brand, list: [] });
       },
     );
@@ -98,14 +100,14 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
   useEffect(() => {
     if (!live || !previewKey) return;
     let alive = true;
-    setErr('');
+    setPreviewErr('');
     previewNewLeadSend(ids, tplId, textKey, forUser).then(
       (r) => {
         if (alive) setLivePreview({ key: previewKey, rows: r || [] });
       },
       (e: unknown) => {
         if (!alive || handleAuthError(e)) return;
-        setErr('สร้างตัวอย่างข้อความไม่สำเร็จ: ' + errorMessage(e));
+        setPreviewErr('สร้างตัวอย่างข้อความไม่สำเร็จ: ' + errorMessage(e));
         setLivePreview({ key: previewKey, rows: [] });
       },
     );
@@ -191,7 +193,8 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
         </div>
         {viewName ? <div className="demo-note" id="nl-send-as">ส่งในนาม <b>{viewName}</b> · เฉพาะห้องของเซลล์คนนี้</div> : null}
         {workerWarns.map((t) => <div key={t} className="warn" data-banner="warn">{t}</div>)}
-        {err ? <div className="login-err">{err}</div> : null}
+        {tplErr ? <div className="login-err">{tplErr}</div> : null}
+        {previewErr ? <div className="login-err">{previewErr}</div> : null}
         {!previewKey ? (
           <div className="empty" style={{ padding: 24 }}>พิมพ์ข้อความหรือเลือก template เพื่อดูตัวอย่าง</div>
         ) : preview === null || stale ? (
@@ -217,7 +220,7 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
                 {skip.map((r) => (
                   <div key={String(r.ms_id)} className="list-row" data-skip={String(r.ms_id)} style={{ flexWrap: 'wrap', rowGap: 4 }}>
                     <div style={{ minWidth: 150 }}><b>{nameOf(r)}</b></div>
-                    <span className="badge s-lost plain">{nlSkipText(r.skip)}</span>
+                    <span className="badge s-lost">{nlSkipText(r.skip)}</span>
                   </div>
                 ))}
               </div>

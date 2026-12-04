@@ -641,6 +641,7 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .nl-cards td.c-win { grid-column: 3; grid-row: 1; padding-left: 8px; text-align: right; }
   .nl-cards td.c-follow, .nl-cards td.c-stage, .nl-cards td.c-ch, .nl-cards td.c-ad, .nl-cards td.c-msg, .nl-cards td.c-tag { grid-column: 2 / -1; }
   .nl-cards td.c-follow { grid-row: 2; }
+  .nl-cards td.c-stage { grid-row: 3; } /* under the follow status, above the channel (no stage = .m-off, out of the grid) */
   .nl-cards .nl-follow { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .nl-cards .nl-last { max-width: none; white-space: normal; }
   .nl-cards .nl-stage { flex-direction: row; align-items: center; gap: 6px; }

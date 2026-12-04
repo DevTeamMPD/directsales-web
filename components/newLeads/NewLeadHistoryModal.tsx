@@ -57,13 +57,13 @@ export function NewLeadHistoryModal({ lead: l, onLog }: { lead: NewLead; onLog: 
           <ul className="timeline">
             {list.map((h) => (
               <li key={h.id} data-log={h.id}>
-                <span className={`feed-ic ${h.type}`}><svg viewBox="0 0 24 24"><path d={h.type === 'call' ? PATHS.phone : PATHS.chat} /></svg></span>
+                <span className={`feed-ic ${h.type}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={h.type === 'call' ? PATHS.phone : PATHS.chat} /></svg></span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="tl-head">
                     <b>{h.type === 'call' ? 'โทร' : 'แชต'}</b>
                     <span className="sub">{fmtDT(h.at)}{h.repName ? ` · ${h.repName}` : ''}{h.byName ? ` (บันทึกโดย ${h.byName})` : ''}</span>
                     {h.result ? <span className="tag">{h.result}</span> : null}
-                    {h.worker ? <span className="tag nl-worker-tag">ส่งผ่าน worker</span> : null}
+                    {h.worker ? <span className="tag nl-worker-tag">ส่งอัตโนมัติ</span> : null}
                     <StatusBadge status={h.statusAfter} />
                     {h.due ? <span className="tag s-callback">นัดติดต่อ {fmtDate(h.due)}</span> : null}
                   </div>

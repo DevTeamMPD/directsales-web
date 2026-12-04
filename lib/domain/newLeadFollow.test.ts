@@ -103,7 +103,7 @@ describe('send preview (โหมด fixture แบบเดียวกับ d
     expect(demoNewLeadPreview(rows, ['5'], { ...opt, any: true })[0].skip).toBe('wrong_brand');
     expect(demoNewLeadPreview(rows, ['5'], { ...opt, any: true, template: null, text: 'ทดสอบ {ชื่อ}' })[0]).toMatchObject({ skip: null, message: 'ทดสอบ Ton' });
     expect(demoNewLeadPreview(rows, ['2'], { ...opt, windowHours: 168 })[0].skip).toBeNull();
-    expect(nlSkipText('window_closed')).toBe('เลยกรอบส่งของ Meta');
+    expect(nlSkipText('window_closed')).toBe('เลยกรอบส่งของ Meta (ลูกค้าทักเกิน 24 ชม.)');
     expect(nlSkipText('weird')).toBe('ส่งไม่ได้');
     expect(nlSkipText(null)).toBe('');
   });

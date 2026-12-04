@@ -100,12 +100,12 @@ export function leadSelRow(l: Pick<Lead, 'phone' | 'name' | 'brand' | 'chatName'
   };
 }
 
-/** แถบลอยด้านล่าง: ส่งได้เมื่อเลือก 1..max คน */
-export function selectionBar(count: number, max: number): { text: string; canSend: boolean; over: string | null } {
+/** แถบลอยด้านล่าง: ส่งได้เมื่อเลือก 1..max คน · unit = หน่วยที่แสดง (Direct Sale = คน, ลูกค้าใหม่ = ห้อง) */
+export function selectionBar(count: number, max: number, unit = 'คน'): { text: string; canSend: boolean; over: string | null } {
   return {
-    text: `เลือก ${count.toLocaleString('th-TH')} คน`,
+    text: `เลือก ${count.toLocaleString('th-TH')} ${unit}`,
     canSend: count > 0 && count <= max,
-    over: count > max ? `เลือกได้สูงสุด ${max} คนต่อชุด` : null,
+    over: count > max ? `เลือกได้สูงสุด ${max} ${unit}ต่อชุด` : null,
   };
 }
 

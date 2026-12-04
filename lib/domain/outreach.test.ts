@@ -35,6 +35,7 @@ describe('selection', () => {
     expect(selectionBar(0, 50)).toEqual({ text: 'เลือก 0 คน', canSend: false, over: null });
     expect(selectionBar(50, 50).canSend).toBe(true);
     expect(selectionBar(51, 50)).toEqual({ text: 'เลือก 51 คน', canSend: false, over: 'เลือกได้สูงสุด 50 คนต่อชุด' });
+    expect(selectionBar(51, 50, 'ห้อง')).toEqual({ text: 'เลือก 51 ห้อง', canSend: false, over: 'เลือกได้สูงสุด 50 ห้องต่อชุด' });
   });
 });
 

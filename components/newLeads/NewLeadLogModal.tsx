@@ -85,7 +85,7 @@ export function NewLeadLogModal({ lead: l, type, onDone }: { lead: NewLead; type
               </select>
             </div>
             <div className="field">
-              <label htmlFor="nl-f-status">สถานะหลังบันทึก</label>
+              <label htmlFor="nl-f-status">สถานะลูกค้าหลังบันทึก</label>
               <select className="select" id="nl-f-status" value={f.status} onChange={(e) => set({ status: e.target.value as NlLogStatus })}>
                 {NL_STATUS_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
