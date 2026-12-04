@@ -190,6 +190,11 @@ th.r, td.r { text-align: right; }
 .nl-ch { display: inline-flex; align-items: center; gap: 6px; }
 .nl-msg { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mine-tabs { align-self: flex-start; }
+/* urgent count on the "ลูกค้าใหม่" tab (same pill as .nav-badge, urgent colours of .nl-win.urgent) */
+.tab-badge {
+  display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 7px; border-radius: 999px; vertical-align: 1px;
+  font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; background: var(--bad-soft); color: var(--bad);
+}
 .due { font-size: 12.5px; color: var(--muted); }
 .due.overdue { color: var(--bad); font-weight: 600; }
 .due.today { color: var(--warn); font-weight: 600; }

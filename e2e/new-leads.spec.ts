@@ -47,3 +47,40 @@ for (const size of [{ tag: 'desktop', width: 1440, height: 900 }, { tag: 'mobile
     await expect(page.locator('.base-cards')).toBeVisible();
   });
 }
+
+test('urgent count on the new-lead tab, hidden for an empty scope', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${APP}/mine`);
+  await expect(page.locator('#mine-tabs [data-tab="old"]')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
+  await expectAllBrands(page);
+  // Dev MPD (ของฉัน): Mild Ch. + Nok Natcha เหลือเวลาตอบ ≤ 2 วัน
+  await expect(page.locator('#mine-new-urgent')).toHaveText('2');
+  await expect(page.locator('#mine-tabs [data-tab="new"]')).toHaveText('ลูกค้าใหม่2');
+  // แบรนด์ Hosttail: ห้องของ Dev MPD เป็น Bebeplay ทั้งหมด → ไม่มีตัวเลข
+  await page.locator('.brand-switch [data-brand-pick="hosttail"]').click();
+  await expect(page.locator('#mine-new-urgent')).toHaveCount(0);
+});
+
+test('switching tabs keeps the old tab filters in the URL', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${APP}/mine?dormant=91-180`);
+  await expect(page.locator('#base-dormant')).toHaveValue('91-180', { timeout: 60_000 });
+  await page.locator('#mine-tabs [data-tab="new"]').click();
+  await expect(page).toHaveURL(/\/mine\?dormant=91-180&tab=new$/);
+  await expect(page.locator('.nl-cards tbody tr')).toHaveCount(5);
+  await page.locator('#mine-tabs [data-tab="old"]').click();
+  await expect(page).toHaveURL(/\/mine\?dormant=91-180$/);
+  await expect(page.locator('#base-dormant')).toHaveValue('91-180');
+});
+
+test('the sidebar "my customers" link goes back to the old tab', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${APP}/mine?tab=new`);
+  await expect(page.locator('#mine-tabs [data-tab="new"]')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
+  await expect(page.locator('.nl-cards')).toBeVisible();
+  await page.locator('#nav a[data-route="mine"]').click();
+  await expect(page).toHaveURL(/\/mine$/);
+  await expect(page.locator('#mine-tabs [data-tab="old"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.base-cards')).toBeVisible();
+  await expect(page.locator('.nl-cards')).toHaveCount(0);
+});
