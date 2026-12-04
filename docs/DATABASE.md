@@ -109,6 +109,7 @@ erDiagram
 | `dsales_worker_status` | worker_id (PK), user_id, heartbeat_at, jst_session_ok, state (`running`/`paused`/`needs_login`/`stopped`), sent_last_hour, queue_waiting, last_error, updated_at | ภายใน — เขียนผ่าน `dsales_worker_heartbeat`, อ่านผ่าน `dsales_worker_status_get` |
 | `dsales_worker_state` | worker_id (PK), runtime (jsonb: state, sessionOk, lastError, failures, pausedUntil, loginTimes, pendingReports, linkTargets, linkPausedUntil, lastJstOkAt), lease_until, updated_at | ภายใน — สถานะข้ามรอบของ worker บน Vercel ผ่าน `dsales_worker_state_begin` / `_state_end` เท่านั้น · cookie ของ JST อยู่ใน Vault `dsales_jst_session_<worker_id>` |
 | `dsales_rfm_segments` | key (PK), sort_order, f_min, f_max, r_min, r_max, is_fallback, tone, behavior, action, template_bebeplay, template_hosttail, no_outreach, updated_at, updated_by | ภายใน — ไม่มี grant · กติกา + Action Context ของ 10 กลุ่ม RFM (`dsales_rfm(orders, days)` อ่านตารางนี้) หน้าเว็บอ่านผ่าน `dsales_rfm_config_get` |
+| `dsales_new_leads` | ms_id (PK), channel, page, brand, name, owner_tag, owner_id, first_customer_at, last_customer_at, last_customer_text, post_id, ad_title, refreshed_at | ภายใน — ไม่มี grant · 1 แถว/ห้องแชตของ Segment "ลูกค้าใหม่" สรุปโดย `dsales_refresh_new_leads()` หน้าเว็บอ่านผ่าน `dsales_new_leads_list` / `dsales_new_leads_counts` (ดูหัวข้อ "ลูกค้าใหม่ (new leads)" ด้านล่าง) |
 
 ### คิวส่งข้อความ (outreach)
 
@@ -138,6 +139,17 @@ migration `20261117100000_dsales_members_only.sql`, `20261117100100_dsales_acces
 - การเปลี่ยน tag ของห้องแชตฝั่ง JST มีผลกับ `owner_tag` ตอน cron รอบถัดไปเท่านั้น
 - **หัวหน้าบันทึก tag (`dsales_set_member_tags`) และปิด/เปิดใช้งานสมาชิก (`dsales_set_member_active`) ไม่เรียก refresh เต็มแล้ว** (migration `20261119130000_dsales_set_member_tags_fast.sql`, test `supabase/tests/07_member_tags_fast.sql`): refresh เต็มเกิน `statement_timeout` 8 วินาทีของ role `authenticated` ฟังก์ชันทั้งสองจึงอัปเดต `dsales_customer_base.owner_id` ในที่เดิมจาก `owner_tag` ที่คำนวณไว้แล้ว (กติกา tagmap เดียวกับ refresh: tag ของสมาชิก active, ไม่สนตัวพิมพ์, tag ซ้ำ = `user_id` น้อยสุด; ~0.04 วินาที) ผลคือบันทึก tag แล้วลูกค้าของ tag นั้นเปลี่ยนเจ้าของทันที และปิดใช้งานสมาชิก = เสียความเป็นเจ้าของตาม tag ทันที (เปิดใช้งานคืน = ได้คืนทันที)
 
+### ลูกค้าใหม่ (new leads)
+
+migration `20261204100000_dsales_new_leads.sql` (test `supabase/tests/34_new_leads.sql`), spec `docs/superpowers/specs/2026-12-04-new-leads-ad-segments-design.md`, แผน `docs/superpowers/plans/2026-12-04-new-leads-plan-1.md`:
+- **ลีดใหม่** = ห้องแชตใน `iim_sessions` ช่องทาง `new_lead_channels` (Facebook, Instagram, Line, TikTok, WebChat — ไม่นับ Shopee/Lazada) ที่ลูกค้าพิมพ์มาภายใน `new_lead_max_days` (30) วัน และ**ไม่**อยู่ในเงื่อนไขออก (`dsales_new_lead_out`): ห้องมี tag ใน `excluded_room_tags` / `new_lead_closed_tags` (`ปิดการขาย`) หรือขึ้นต้น `excluded_room_tag_prefixes` (`CS_`) ไม่สนตัวพิมพ์ หรือห้องผูกเบอร์ (`dsales_chat_links`) ที่ `dsales_customer_base.order_count > 0`
+- ตาราง `dsales_new_leads` เก็บ 1 แถว/ห้อง: เวลาข้อความลูกค้าแรก/ล่าสุดจาก `dsales_chat_messages_v` (แก้ 7 ชม. แล้ว), ข้อความล่าสุดของลูกค้า, แบรนด์จากเพจ (`page_brand_map`; เพจนอกแบรนด์ = null), เจ้าของ = tag `Admin_*` แรกของห้อง → สมาชิก active ที่ผูก tag นั้น (`jst_tags`, ไม่สนตัวพิมพ์, tag ซ้ำ = `user_id` น้อยสุด — กติกาเดียวกับฐานลูกค้า), โพสต์โฆษณาล่าสุดที่ลูกค้าทักมา (`post_id` / `ad_title` จากข้อความ system `open_ad`)
+- `dsales_refresh_new_leads()` (ภายใน ไม่มี grant) เรียกโดย **pg_cron job `dsales-refresh-new-leads` ทุก 30 นาที นาทีที่ 15 และ 45 ของทุกชั่วโมง** (`15,45 * * * *` — หลังรอบอัปเดต iim) · รอบเบาเพราะ incremental: อ่านเฉพาะห้องที่ `iim_sessions.fetched_at` ใหม่กว่ารอบก่อน (`new_leads_refreshed_at` เผื่อ 1 ชม.) + ห้องที่มีข้อความลูกค้า `iim_messages.id` เกิน `new_leads_last_msg_id` แล้วเขียนเฉพาะแถวที่เปลี่ยน ลบแถวที่เกิน 30 วัน/เข้าเงื่อนไขออก และอัปเดต `owner_id` ตามการผูก tag ปัจจุบัน · `pg_try_advisory_xact_lock` กันรันซ้อน (รอบที่ชนคืน `{skipped: true}`) · คืน `{candidates, upserted, deleted, owner_changed, ms}` (เป้า < 2 วินาทีต่อรอบ ตาม spec; ถ้าเกินให้ลดเป็นทุกชั่วโมง) · รอบแรกรันตอน migration (ทั้ง 30 วัน)
+- **นาฬิกา 7 วันของ Meta** คำนวณตอนอ่านใน `dsales_new_leads_scoped` (ภายใน) ที่เดียว ไม่เก็บในตาราง: ช่องทางใน `new_lead_window_channels` (Facebook, Instagram) → `hours_left` = `new_lead_window_days` (7) × 24 − ชั่วโมงตั้งแต่ข้อความล่าสุดของลูกค้า · `win` = `open` / `urgent` (≤ `new_lead_urgent_days` = 2 วัน) / `expired` (≤ 0) / `none` (ช่องทางไม่มีกรอบ — เว็บแสดง "เงียบ N วัน" จาก `silent_days`)
+- settings ใน `dsales_settings`: `new_lead_channels`, `new_lead_window_channels`, `new_lead_window_days` (7), `new_lead_urgent_days` (2), `new_lead_max_days` (30), `new_lead_closed_tags` (`["ปิดการขาย"]`) + สถานะของ refresh `new_leads_refreshed_at`, `new_leads_last_msg_id` (เขียนโดย refresh)
+- เว็บ: แท็บ "ลูกค้าใหม่" ใน `/mine` (`/mine?tab=new`, `components/newLeads/`) ชิป ทั้งหมด / เร่งด่วน / หลุดกรอบ, ค้นชื่อแชต, หัวหน้าเลือกเจ้าของ (ของฉัน / ทั้งทีม / ไม่มี tag / รายเซลล์) · ไม่มีปุ่มจอง (ห้องไม่มี tag = ไปติด tag `Admin_*` ใน JST แล้วรอรอบ refresh)
+- Rollback อยู่ในหัวไฟล์ migration (`cron.unschedule('dsales-refresh-new-leads')` + drop function/table + ลบ settings)
+
 ## 4. ฟังก์ชัน (RPC) ฝั่ง Direct Sale
 
 อยู่ใน schema `dsales` ทั้งหมด เป็น `SECURITY DEFINER` + `set search_path = dsales, public` + `revoke … from public, anon` / `grant execute … to authenticated` หน้าเว็บเรียกผ่าน `lib/api/rpc.ts` เท่านั้น (error แปลเป็นไทยด้วย `toThaiError` แล้วโยนเป็น `RpcError`)
@@ -154,6 +166,8 @@ migration `20261117100000_dsales_members_only.sql`, `20261117100100_dsales_acces
 | `dsales_base_customers(p_scope, p_search, p_limit, p_offset, p_brand)` | ฐานลูกค้าเก่า (`dsales_customer_base` เฉพาะ `eligible`) ตาม scope `mine` (ของฉันตาม tag/ลีด) / `pool` (ไม่มีเจ้าของ) / `team` (หัวหน้าเท่านั้น) + dormant_days, owner_tag | `/mine`, `/pool` |
 | `dsales_rfm_config_get()` | กติกา + Action Context ของ 10 กลุ่ม RFM เรียงตามลำดับเช็ก | ตอนเปิดแอป |
 | `dsales_rfm_map(p_scope, p_brand, p_as)` | จำนวนลูกค้าต่อกลุ่ม: `n` ทุกคนในขอบเขต, `contactable` เฉพาะที่ไม่ซื้อมา ≥ 30 วัน (`''` = ยังไม่มีกลุ่ม) | `/rfm` |
+| `dsales_new_leads_list(p_owner, p_brand, p_window, p_search, p_limit, p_offset)` | ลีดใหม่ (ห้องแชตที่ยังไม่มี order) + `win` / `hours_left` / `silent_days` / `total_count` · `p_owner` = `me` (ค่าเริ่ม) / `all` / `none` (หัวหน้า, ไม่ใช่ = `forbidden`) / uuid ของสมาชิก (ตัวเอง หรือหัวหน้าดูแทนเซลล์ ผ่าน `dsales_actor`; ไม่ใช่ uuid = `invalid_owner`) · `p_window` = null / `urgent` / `expired` (อื่น = `invalid_window`) · ค้นชื่อแชตแบบมีคำนั้น · เรียง: มีกรอบใกล้หมดก่อน → ไม่มีกรอบ เงียบนานก่อน → หลุดกรอบ ล่าสุดก่อน · 1–200 แถว/หน้า (ค่าเริ่ม 50) | `/mine?tab=new` |
+| `dsales_new_leads_counts(p_owner, p_brand)` | จำนวน `total` / `urgent` / `expired` ของขอบเขตเดียวกัน (ไม่ขึ้นกับชิป/คำค้น) | `/mine?tab=new` (ชิป) |
 | `dsales_customer_purchases(p_phone)` / `dsales_customer_channels(p_phone)` | ประวัติซื้อ (สูงสุด 200 แถว) / ช่องทาง-ร้านที่เคยสั่ง | popup ลูกค้า, popup ถัง, หลังจอง |
 | `dsales_customer_chats(p_phone, p_since)` | แชต JST + จำนวนข้อความฝั่งแอดมินหลัง `p_since` (ไม่นับ autoreply/system/error) | ตรวจการทักแชต |
 | `dsales_claim_customer(p_phone, p_brand)` | จองลูกค้าจากถัง/ฐานลูกค้า (สร้างลีด `self` หรือจองลีดเดิม; ของเซลล์อื่นตาม tag = `taken`) | ถัง, `/mine`, `/pool` |
@@ -176,6 +190,7 @@ migration `20261117100000_dsales_members_only.sql`, `20261117100100_dsales_acces
 
 รหัส error ของ RPC worker บน Vercel / ตัวหลัก: `worker_busy` (รอบหนึ่งถือ lease อยู่ — `session_put`, `state_reset`), `invalid_worker` (ชื่อ worker ไม่ตรง `^[A-Za-z0-9_-]{1,64}$`), `invalid_runtime` (runtime ไม่ใช่ object หรือเกิน 64 KB), `invalid_cookies` (ไม่ใช่ array, ว่าง หรือเกิน 64 KB), `unknown_worker` (`primary_set` ชื่อที่ไม่เคยส่ง heartbeat), `forbidden` (ไม่ใช่หัวหน้า)
 | `dsales_outreach_room`, `dsales_outreach_plan`, `dsales_setting`, `dsales_template_json`, `dsales_worker_settings_json` | ภายใน (ไม่มี grant ให้ `authenticated`) | — |
+| `dsales_refresh_new_leads`, `dsales_new_leads_scoped`, `dsales_new_lead_owner`, `dsales_new_lead_out` | ภายใน (ไม่มี grant): refresh ของ cron `dsales-refresh-new-leads` · แถวตามขอบเขต + สถานะนาฬิกา · แปลง `p_owner` + ตรวจสิทธิ์ · เงื่อนไขออกของห้อง | — |
 
 ทุก migration อยู่ใน `supabase/migrations/` (เริ่มจาก `20261117090000_baseline_public_dsales_functions.sql`) พร้อม SQL test ใน `supabase/tests/` (`01`–`08g`) — ขั้นตอนเพิ่ม migration ดู `CLAUDE.md`
 
