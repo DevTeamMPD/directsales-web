@@ -8,7 +8,8 @@
 --   drop function dsales.dsales_refresh_new_leads(); drop function dsales.dsales_new_lead_out(bigint, text[], text[]);
 --   drop table dsales.dsales_new_leads;
 --   delete from dsales.dsales_settings where key in ('new_lead_channels', 'new_lead_window_channels', 'new_lead_window_days',
---     'new_lead_urgent_days', 'new_lead_max_days', 'new_lead_closed_tags', 'new_leads_refreshed_at');
+--     'new_lead_urgent_days', 'new_lead_max_days', 'new_lead_closed_tags', 'new_leads_refreshed_at',
+--     'new_leads_last_msg_id');
 
 -- 1)
 insert into dsales.dsales_settings (key, value) values
@@ -60,6 +61,7 @@ $$;
 revoke all on function dsales.dsales_new_lead_out(bigint, text[], text[]) from public, anon, authenticated;
 
 -- 4) สรุปลีดใหม่ (ภายใน · cron) — candidate = ห้องที่ตัวอัปเดต iim ดึงมาตั้งแต่รอบก่อน (fetched_at, เผื่อ 1 ชม.)
+--    + ห้องที่มีข้อความลูกค้าใหม่ (iim_messages.id > new_leads_last_msg_id) — บางห้องได้ข้อความใหม่โดย fetched_at / last_time ไม่ขยับ
 --    แถวเดิมทั้งหมดตรวจเงื่อนไขออกและเจ้าของใหม่ทุกรอบ (ตาราง ≤ ~10k แถว) · เขียนเฉพาะแถวที่เปลี่ยน
 create or replace function dsales.dsales_refresh_new_leads()
 returns jsonb
@@ -76,17 +78,24 @@ declare
     union select lower(btrim(t)) from jsonb_array_elements_text(coalesce(dsales.dsales_setting('new_lead_closed_tags'), '[]'::jsonb)) t);
   v_pre text[] := array(select lower(btrim(t)) from jsonb_array_elements_text(coalesce(dsales.dsales_setting('excluded_room_tag_prefixes'), '[]'::jsonb)) t
                         where btrim(t) <> '');
+  v_last_id bigint := coalesce((dsales.dsales_setting('new_leads_last_msg_id') #>> '{}')::bigint, 0);
+  v_max_id bigint := (select max(id) from public.iim_messages);
   v_cand int; v_up int; v_del int; v_own int;
 begin
   if not pg_try_advisory_xact_lock(hashtext('dsales_refresh_new_leads')) then
     return jsonb_build_object('skipped', true);
   end if;
 
-  drop table if exists _nl_cand; -- เรียกซ้ำในธุรกรรมเดียวได้ (SQL test เรียก 4 ครั้ง)
+  drop table if exists pg_temp._nl_cand; -- เรียกซ้ำในธุรกรรมเดียวได้ (SQL test เรียก 4 ครั้ง) · ระบุ pg_temp กันลบตารางชื่อเดียวกันใน public
   create temp table _nl_cand on commit drop as
     select s.ms_id from public.iim_sessions s
     where s.channel = any (v_ch) and s.last_time - v_off >= v_from
-      and (v_since = '-infinity'::timestamptz or s.fetched_at >= v_since - interval '1 hour');
+      and (v_since = '-infinity'::timestamptz or s.fetched_at >= v_since - interval '1 hour')
+    union
+    -- ข้อความลูกค้าใหม่ตั้งแต่รอบก่อน (ไม่กรอง last_time — เช็ก 30 วันจากเวลาข้อความลูกค้า g.last_at ด้านล่าง) · รอบแรกข้าม (ฝั่งบนครอบหมดแล้ว)
+    select s.ms_id from public.iim_sessions s
+    where v_last_id > 0 and s.channel = any (v_ch)
+      and s.ms_id in (select m.ms_id from public.iim_messages m where m.id > v_last_id and m.dir = 'customer');
   get diagnostics v_cand = row_count;
 
   with msg as (
@@ -165,6 +174,8 @@ begin
   get diagnostics v_own = row_count;
 
   insert into dsales.dsales_settings (key, value, updated_at) values ('new_leads_refreshed_at', to_jsonb(v_start), now())
+    on conflict (key) do update set value = excluded.value, updated_at = now();
+  insert into dsales.dsales_settings (key, value, updated_at) values ('new_leads_last_msg_id', to_jsonb(coalesce(v_max_id, v_last_id)), now())
     on conflict (key) do update set value = excluded.value, updated_at = now();
   return jsonb_build_object('candidates', v_cand, 'upserted', v_up, 'deleted', v_del, 'owner_changed', v_own,
                             'ms', round(extract(epoch from clock_timestamp() - v_start) * 1000));
