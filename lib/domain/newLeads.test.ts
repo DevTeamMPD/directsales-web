@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NewLeadRowJson } from '@/lib/api/types';
 import type { Rep } from '@/lib/api/types';
 import {
-  compareNewLeads, demoNewLeads, emptyNewLeadsText, mapNewLead, mapNewLeadCounts, mineTabFromSearch, mineTabSearch, newLeadsFiltered,
+  compareNewLeads, demoNewLeads, emptyNewLeadsText, FOLLOW_CHIPS, isDueToday, mapNewLead, mapNewLeadCounts, mineTabFromSearch, mineTabSearch, newLeadsFiltered,
   newLeadsSheetCount, ownerParam, ownerPickReps, stageDetail, STAGE_WORD, windowLabel,
 } from './newLeads';
 
@@ -38,8 +38,9 @@ describe('mapNewLead', () => {
 
 describe('mapNewLeadCounts', () => {
   it('numbers from strings, null → zeros', () => {
-    expect(mapNewLeadCounts({ total: '5', urgent: 2, expired: '1', hot: '3' })).toEqual({ total: 5, urgent: 2, expired: 1, hot: 3 });
-    expect(mapNewLeadCounts(null)).toEqual({ total: 0, urgent: 0, expired: 0, hot: 0 });
+    expect(mapNewLeadCounts({ total: '5', urgent: 2, expired: '1', hot: '3' })).toEqual({ total: 5, urgent: 2, expired: 1, hot: 3, todo: 0, today: 0 });
+    expect(mapNewLeadCounts({ total: 5, urgent: 2, expired: 1, hot: 3, todo: '4', today: 1 })).toMatchObject({ todo: 4, today: 1 });
+    expect(mapNewLeadCounts(null)).toEqual({ total: 0, urgent: 0, expired: 0, hot: 0, todo: 0, today: 0 });
   });
 });
 
@@ -159,7 +160,7 @@ describe('demoNewLeads (โหมด fixture)', () => {
     const r = demoNewLeads(rows, { ...base, owner: 'all' });
     expect(r.rows.map((x) => x.msId)).toEqual(['2', '1', '4', '3', '5']);
     expect(r.total).toBe(5);
-    expect(r.counts).toEqual({ total: 5, urgent: 1, expired: 2, hot: 2 });
+    expect(r.counts).toEqual({ total: 5, urgent: 1, expired: 2, hot: 2, todo: 5, today: 0 });
   });
   it('none / rep id / window / brand / search', () => {
     expect(demoNewLeads(rows, { ...base, owner: 'none' }).rows.map((x) => x.msId)).toEqual(['4', '5']);
@@ -171,7 +172,7 @@ describe('demoNewLeads (โหมด fixture)', () => {
     expect(demoNewLeads([row({ ms_id: 9, owner_id: null, name: null })], { ...base, owner: 'all', q: 'ไม่ระบุ' }).total).toBe(0);
   });
   it('counts ignore the window and stage filters (chips show every bucket)', () => {
-    expect(demoNewLeads(rows, { ...base, owner: 'all', window: 'urgent', stage: 'cold' }).counts).toEqual({ total: 5, urgent: 1, expired: 2, hot: 2 });
+    expect(demoNewLeads(rows, { ...base, owner: 'all', window: 'urgent', stage: 'cold' }).counts).toEqual({ total: 5, urgent: 1, expired: 2, hot: 2, todo: 5, today: 0 });
     expect(demoNewLeads(rows, { ...base, owner: 'me' }).counts.hot).toBe(1);
   });
   it('stage like p_stage: case-insensitive, none = no stage, AND with the window, keeps the clock order', () => {
@@ -184,5 +185,51 @@ describe('demoNewLeads (โหมด fixture)', () => {
     expect(ids('hot', 'expired')).toEqual(['3']);
     expect(ids('none', 'urgent')).toEqual([]);
     expect(demoNewLeads(rows, { ...base, owner: 'all', stage: 'hot' }).total).toBe(2);
+  });
+});
+
+describe('follow status (สถานะติดตามของลูกค้าใหม่)', () => {
+  const today = '2026-11-04';
+  const rows = [
+    row({ ms_id: 1, owner_id: 'r4', win: 'open', hours_left: 100, follow_status: 'callback', callback_date: '2026-11-04',
+      interest: ' คอก ', last_contact_at: '2026-11-03T09:00:00Z', last_rep_name: ' Dev MPD ' }),
+    row({ ms_id: 2, owner_id: 'r4', win: 'urgent', hours_left: 10 }),
+    row({ ms_id: 3, owner_id: 'r4', win: 'urgent', hours_left: 5, follow_status: 'lost', last_contact_at: '2026-11-01T09:00:00Z' }),
+    row({ ms_id: 4, owner_id: 'r4', channel: 'Line', win: 'none', hours_left: null, follow_status: 'unreachable', last_contact_at: '2026-11-02T09:00:00Z' }),
+    row({ ms_id: 5, owner_id: 'r4', win: 'open', hours_left: 50, follow_status: 'won' }),
+    row({ ms_id: 6, owner_id: 'r4', channel: 'Line', win: 'none', hours_left: null, follow_status: 'callback', callback_date: '2026-11-02', queued: true }),
+  ];
+  const base = { owner: 'me', meId: 'r4', brand: null, window: '', q: '', page: 0, today };
+  const ids = (o: { follow?: string; window?: string } = {}) => demoNewLeads(rows, { ...base, ...o }).rows.map((x) => x.msId);
+  it('maps the follow fields (no log = new)', () => {
+    expect(mapNewLead(rows[0])).toMatchObject({
+      followStatus: 'callback', callbackDate: '2026-11-04', interest: 'คอก', lastContactAt: '2026-11-03T16:00', lastRepName: 'Dev MPD', queued: false,
+    });
+    expect(mapNewLead(rows[5]).queued).toBe(true);
+    expect(mapNewLead(row({}))).toMatchObject({
+      followStatus: 'new', callbackDate: null, interest: null, lastContactAt: null, lastContactMs: 0, lastRepName: null, queued: false,
+    });
+    expect(mapNewLead(row({ follow_status: 'x' as never })).followStatus).toBe('new');
+  });
+  it('won rooms leave the list; lost / unreachable go last, latest contact first', () => {
+    expect(ids()).toEqual(['2', '1', '6', '4', '3']);
+  });
+  it('follow chips: todo = new, today = callback due today or overdue, closed = lost + unreachable', () => {
+    expect(ids({ follow: 'todo' })).toEqual(['2']);
+    expect(ids({ follow: 'today' })).toEqual(['1', '6']);
+    expect(ids({ follow: 'CLOSED' })).toEqual(['4', '3']);
+    expect(isDueToday(mapNewLead(rows[0]), '2026-11-03')).toBe(false);
+  });
+  it('clock chips skip closed rooms; counts skip won and closed rooms in urgent / expired', () => {
+    expect(ids({ window: 'urgent' })).toEqual(['2']);
+    expect(ids({ window: 'expired' })).toEqual([]);
+    expect(demoNewLeads(rows, base).counts).toEqual({ total: 5, urgent: 1, expired: 0, hot: 0, todo: 1, today: 2 });
+  });
+  it('follow chips: labels and counts', () => {
+    expect(FOLLOW_CHIPS.map((c) => [c.value, c.label, c.count])).toEqual([
+      ['todo', 'ยังไม่ได้ตาม', 'todo'], ['today', 'นัดวันนี้', 'today'], ['closed', 'ไม่สนใจ/ติดต่อไม่ได้', null],
+    ]);
+    expect(newLeadsFiltered({ win: '', stage: '', follow: 'todo', q: '', isAdmin: false, forUser: null, pick: '' })).toBe(true);
+    expect(newLeadsFiltered({ win: '', stage: '', follow: '', q: '', isAdmin: false, forUser: null, pick: '' })).toBe(false);
   });
 });
