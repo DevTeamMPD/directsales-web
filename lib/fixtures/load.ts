@@ -2,7 +2,7 @@ import type { LoadedPayload } from '@/lib/state/reducer';
 import { DEFAULT_RFM_CONFIG } from '@/lib/domain/rfm';
 import { withBaseExtras } from './base';
 import { FIXTURE_DATA } from './data';
-import { fixtureNewLeads } from './newLeads';
+import { fixtureNewLeadLogs, fixtureNewLeads } from './newLeads';
 import { FIXTURE_OUTREACH } from './outreach';
 
 /** prototype โหมดตัวอย่างเริ่มที่ "Dev MPD" (หัวหน้า) */
@@ -33,5 +33,6 @@ export function fixturePayload(search = ''): LoadedPayload {
     rfmConfig: [...DEFAULT_RFM_CONFIG],
     outreachDemo: structuredClone(FIXTURE_OUTREACH),
     newLeadsDemo: fixtureNewLeads(d.today, d.reps, me.id),
+    newLeadLogsDemo: fixtureNewLeadLogs(d.today, d.reps, me.id),
   };
 }
