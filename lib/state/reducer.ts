@@ -1,5 +1,5 @@
 import { upsertLead } from '@/lib/api/map';
-import type { Brand, Campaign, DemoCustomer, Lead, LeadJson, OutreachDemo, Rep } from '@/lib/api/types';
+import type { Brand, Campaign, DemoCustomer, Lead, LeadJson, NewLeadRowJson, OutreachDemo, Rep } from '@/lib/api/types';
 import { DEFAULT_RFM_CONFIG, type RfmSeg } from '@/lib/domain/rfm';
 import { effectiveBrand, type BrandScope } from '@/lib/domain/brand';
 import { effectiveViewAs } from '@/lib/domain/viewAs';
@@ -37,6 +37,8 @@ export interface LoadedPayload {
   rfmConfig: RfmSeg[];
   /** ข้อมูลตัวอย่างของหน้าส่งข้อความ (template / ชุดที่ส่ง / worker) — โหมด fixture เท่านั้น ล็อกอินจริงไม่มี */
   outreachDemo?: OutreachDemo | null;
+  /** ลูกค้าใหม่ตัวอย่างของแท็บ "ลูกค้าใหม่" ใน /mine — โหมด fixture เท่านั้น ล็อกอินจริงไม่มี */
+  newLeadsDemo?: NewLeadRowJson[] | null;
 }
 /** expired = session หมดอายุระหว่างใช้งาน (ต้องล็อกอินใหม่) */
 export type Phase = 'loading' | 'ready' | 'no-access' | 'inactive' | 'expired' | 'error';
