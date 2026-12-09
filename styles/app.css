@@ -182,6 +182,50 @@ th.r, td.r { text-align: right; }
 .tag.bebe { color: var(--bebe); background: var(--bebe-soft); font-weight: 600; }
 .tag.host { color: var(--host); background: var(--host-soft); font-weight: 600; }
 .tag.self { color: var(--violet); background: var(--violet-soft); font-weight: 600; }
+/* /mine "ลูกค้าใหม่" tab: reply-window clock + last customer message */
+.nl-win.ok { color: var(--ok); background: var(--ok-soft); font-weight: 600; }
+.nl-win.urgent { color: var(--bad); background: var(--bad-soft); font-weight: 600; }
+.nl-win.expired { color: var(--fg-2); background: var(--fill-2); }
+.nl-win.muted { color: var(--muted); background: var(--fill); }
+.nl-ch { display: inline-flex; align-items: center; gap: 6px; }
+.nl-msg { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* deal stage (room tag hot_ / warm_ / cold_): round pill with a dot — not the square clock tags (.nl-win) nor the RFM colours */
+.nl-stage { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.nl-stage .sub { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 999px; white-space: nowrap;
+  font-size: 12px; font-weight: 700; line-height: 1.5; letter-spacing: .01em;
+}
+.stage-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.stage-pill.hot { color: var(--stage-hot); background: var(--stage-hot-soft); }
+.stage-pill.warm { color: var(--stage-warm); background: var(--stage-warm-soft); }
+.stage-pill.cold { color: var(--stage-cold); background: var(--stage-cold-soft); }
+.chip .dot.stage-dot.hot { background: var(--stage-hot); }
+/* thin divider between the clock chips and the deal-stage chip (pseudo element: the chip row stays one line of chips) */
+.chip.stage-chip { position: relative; margin-left: 9px; }
+.chip.stage-chip::before {
+  content: ""; position: absolute; left: -9px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--border-strong);
+}
+/* new-lead follow-up: follow status (badge + "รอส่ง" + due date + last contact), row buttons, follow chips (divider like the stage chip) */
+.nl-follow { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.nl-follow-line { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nl-last { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.tag.nl-queued { color: var(--info); background: var(--info-soft); font-weight: 600; }
+.tag.nl-worker-tag { color: var(--violet); background: var(--violet-soft); font-weight: 600; }
+.nl-act { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.nl-cards tbody tr[data-ms] { cursor: pointer; }
+.chip.follow-chip.lead { position: relative; margin-left: 9px; }
+.chip.follow-chip.lead::before {
+  content: ""; position: absolute; left: -9px; top: 50%; width: 1px; height: 20px; margin-top: -10px; background: var(--border-strong);
+}
+#nl-history .nl-follow-line { margin-bottom: 10px; }
+#nl-history .tl-note { white-space: pre-wrap; }
+.mine-tabs { align-self: flex-start; }
+/* urgent count on the "ลูกค้าใหม่" tab (same pill as .nav-badge, urgent colours of .nl-win.urgent) */
+.tab-badge {
+  display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 7px; border-radius: 999px; vertical-align: 1px;
+  font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; background: var(--bad-soft); color: var(--bad);
+}
 .due { font-size: 12.5px; color: var(--muted); }
 .due.overdue { color: var(--bad); font-weight: 600; }
 .due.today { color: var(--warn); font-weight: 600; }
@@ -586,6 +630,28 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .base-cards td.c-act { grid-column: 5; grid-row: 3; max-width: 150px; padding-left: 8px; text-align: right; }
   /* long owner notes ("เป็นลูกค้าของ …") wrap inside the card instead of pushing it wider than the screen */
   .base-cards td.c-act .btn { white-space: normal; padding: 6px 12px; border-radius: 14px; line-height: 1.3; text-align: center; }
+
+  /* /mine tabs: full width, two equal buttons */
+  .mine-tabs { align-self: stretch; }
+  /* /mine new-lead card: [check] name + reply clock, follow status, deal stage (hidden when none), channel / ad (hidden when none) /
+     last message / tag, then the two buttons across the card */
+  .nl-cards tbody tr { grid-template-columns: auto minmax(0, 1fr) max-content; }
+  .nl-cards td.sel-col { grid-row: 1 / span 2; }
+  .nl-cards td.c-name { grid-column: 2; grid-row: 1; }
+  .nl-cards td.c-win { grid-column: 3; grid-row: 1; padding-left: 8px; text-align: right; }
+  .nl-cards td.c-follow, .nl-cards td.c-stage, .nl-cards td.c-ch, .nl-cards td.c-ad, .nl-cards td.c-msg, .nl-cards td.c-tag { grid-column: 2 / -1; }
+  .nl-cards td.c-follow { grid-row: 2; }
+  .nl-cards td.c-stage { grid-row: 3; } /* under the follow status, above the channel (no stage = .m-off, out of the grid) */
+  .nl-cards .nl-follow { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .nl-cards .nl-last { max-width: none; white-space: normal; }
+  .nl-cards .nl-stage { flex-direction: row; align-items: center; gap: 6px; }
+  .nl-cards .nl-stage .sub { max-width: none; font-size: 13px; }
+  .nl-cards td.c-ch, .nl-cards td.c-ad { font-size: 13px; }
+  .nl-cards td.c-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nl-cards td.c-msg .nl-msg { max-width: none; }
+  .nl-cards td.c-act { grid-column: 1 / -1; padding-top: 4px; }
+  .nl-cards .nl-act { justify-content: stretch; }
+  .nl-cards .nl-act .btn { flex: 1; min-height: var(--tap); }
 
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .topbar { gap: 6px; }

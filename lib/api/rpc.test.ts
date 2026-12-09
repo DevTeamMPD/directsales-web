@@ -4,8 +4,9 @@ const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/lib/supabase/client', () => ({ db: () => ({ rpc, from }) }));
 
 import {
-  addMember, cancelOutreach, claimCustomer, enqueueOutreach, findWorkerRooms, getBaseCustomers, getMe, getRoomsForPhones, getOutreachBatch, getOutreachBatches,
-  getRfmConfig, getRfmMap, getTemplates, getWorkerStatus, logContact, previewOutreach, saveTemplate, setCampaignClaimMode, setWorkerSettings,
+  addMember, cancelOutreach, claimCustomer, enqueueOutreach, findWorkerRooms, getBaseCustomers, getMe, getNewLeadHistory, getNewLeads, getRoomsForPhones,
+  getOutreachBatch, getOutreachBatches, getRfmConfig, getRfmMap, getTemplates, getWorkerStatus, logContact, logNewLead, previewNewLeadSend, previewOutreach,
+  saveTemplate, sendNewLeads, setCampaignClaimMode, setWorkerSettings,
 } from './rpc';
 
 beforeEach(() => {
@@ -163,5 +164,56 @@ describe('RFM page RPCs', () => {
     expect(rpc).toHaveBeenLastCalledWith('dsales_rfm_map', { p_scope: 'team', p_brand: null });
     await getRfmMap('mine', 'hosttail', 'u-9');
     expect(rpc).toHaveBeenLastCalledWith('dsales_rfm_map', { p_scope: 'mine', p_brand: 'hosttail', p_as: 'u-9' });
+  });
+});
+
+describe('new-lead follow-up RPCs (spec 2026-12-04-new-leads-follow-up ข้อ 4)', () => {
+  beforeEach(() => rpc.mockResolvedValue({ data: [], error: null }));
+  it('getNewLeads passes p_follow ("" = null) after p_stage', async () => {
+    await getNewLeads({ owner: 'me', brand: null, window: '', stage: '', follow: 'today', search: ' แพร ', offset: 50 });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_leads_list', {
+      p_owner: 'me', p_brand: null, p_window: null, p_search: 'แพร', p_limit: 50, p_offset: 50, p_stage: null, p_follow: 'today',
+    });
+    await getNewLeads({ owner: 'all', brand: 'bebeplay', window: 'urgent', stage: 'hot', follow: '', search: '', offset: 0 });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_leads_list', {
+      p_owner: 'all', p_brand: 'bebeplay', p_window: 'urgent', p_search: null, p_limit: 50, p_offset: 0, p_stage: 'hot', p_follow: null,
+    });
+  });
+  it('logNewLead: ms_id as a number, every argument by name, p_for only for view-as', async () => {
+    const x = {
+      msId: '990001', type: 'call' as const, result: 'คุยแล้ว', note: 'นัดโทรกลับ', status: 'callback' as const, callback: '2026-11-05',
+      interest: 'คอก Homie', bills: [], amount: null, closedAt: null,
+    };
+    await logNewLead(x);
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_lead_log', {
+      p_ms: 990001, p_type: 'call', p_result: 'คุยแล้ว', p_note: 'นัดโทรกลับ', p_status: 'callback', p_callback: '2026-11-05',
+      p_interest: 'คอก Homie', p_bills: [], p_amount: null, p_closed_at: null,
+    });
+    await logNewLead({ ...x, status: 'won', callback: null, bills: ['B-1'], amount: 990, closedAt: '2026-11-04' }, 'r1');
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_lead_log', {
+      p_ms: 990001, p_type: 'call', p_result: 'คุยแล้ว', p_note: 'นัดโทรกลับ', p_status: 'won', p_callback: null,
+      p_interest: 'คอก Homie', p_bills: ['B-1'], p_amount: 990, p_closed_at: '2026-11-04', p_for: 'r1',
+    });
+  });
+  it('history / preview / send', async () => {
+    await getNewLeadHistory('990002');
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_lead_history', { p_ms: 990002 });
+    await previewNewLeadSend(['990001', '990004'], null, '  สวัสดีค่ะ {ชื่อ} ');
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_lead_send_preview', { p_ms: [990001, 990004], p_template: null, p_text: 'สวัสดีค่ะ {ชื่อ}' });
+    await previewNewLeadSend(['990001'], 'tpl-bebe-1', '   ', 'r1');
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_lead_send_preview', { p_ms: [990001], p_template: 'tpl-bebe-1', p_text: null, p_for: 'r1' });
+    rpc.mockResolvedValueOnce({ data: { batch_id: 'B1', queued: 1, skipped: [] }, error: null });
+    await expect(sendNewLeads(['990001'], 'tpl-bebe-1', 'สวัสดีค่ะ')).resolves.toEqual({ batch_id: 'B1', queued: 1, skipped: [] });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_lead_send', { p_ms: [990001], p_template: 'tpl-bebe-1', p_text: 'สวัสดีค่ะ' });
+  });
+  it('maps the new error tokens to Thai', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'note_required' } });
+    await expect(logNewLead({
+      msId: '1', type: 'chat', result: 'x', note: '', status: 'lost', callback: null, interest: '', bills: [], amount: null, closedAt: null,
+    })).rejects.toThrow('ใส่เหตุผลในหมายเหตุก่อนบันทึก');
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'message_required' } });
+    await expect(sendNewLeads(['1'], null, '')).rejects.toThrow('พิมพ์ข้อความหรือเลือก template ก่อนส่ง');
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'invalid_follow' } });
+    await expect(getNewLeads({ owner: 'me', brand: null, window: '', stage: '', follow: 'x', search: '', offset: 0 })).rejects.toThrow('ตัวกรองการติดตามไม่ถูกต้อง');
   });
 });

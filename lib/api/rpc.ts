@@ -6,7 +6,7 @@ import { rowsTotal } from './map';
 import type {
   ProductRow,
   BaseFilterJson, BatchDetail, BatchRow, CampaignRow, ChannelRowJson, ChatSessionJson, ContactType, EnqueueResult, JstTagRow, LeadJson, LeadStatus, MeRow,
-  MemberJson, MemberTagsRow, NewCampaign, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateInput, WorkerRoom,
+  MemberJson, MemberTagsRow, NewCampaign, NewLeadCountsJson, NewLeadRowJson, NewLeadFollowJson, NewLeadLogJson, NewLeadPreviewRow, NewLeadSendResult, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateInput, WorkerRoom,
   WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson,
 } from './types';
 
@@ -131,3 +131,39 @@ export const findWorkerRooms = (query: string) => call<WorkerRoom[]>('dsales_wor
 export const setWorkerPrimary = (workerId: string) => call<WorkerStatus>('dsales_worker_primary_set', { p_worker: workerId });
 /** หัวหน้า: ล้างสถานะของ worker บน Vercel ที่หยุด (แทนการรีสตาร์ท) */
 export const resetWorkerState = (workerId: string) => call<WorkerStatus>('dsales_worker_state_reset', { p_worker: workerId });
+
+/* ---------- ลูกค้าใหม่ ---------- */
+/** owner: 'me' | 'all' | 'none' | uuid ของเซลล์ (หัวหน้า) — ดู ownerParam ใน lib/domain/newLeads.ts */
+/** stage: '' | 'hot' | 'warm' | 'cold' | 'none' · follow: '' | 'todo' | 'today' | 'closed' — ส่งตามชื่อ ('' = null) */
+export const getNewLeads = (o: { owner: string; brand: string | null; window: string; stage: string; follow: string; search: string; offset: number }) =>
+  call<NewLeadRowJson[]>('dsales_new_leads_list', {
+    p_owner: o.owner, p_brand: o.brand || null, p_window: o.window || null, p_search: o.search.trim() || null, p_limit: PAGE, p_offset: o.offset,
+    p_stage: o.stage || null, p_follow: o.follow || null,
+  });
+export async function getNewLeadCounts(owner: string, brand: string | null): Promise<NewLeadCountsJson | null> {
+  const rows = await call<NewLeadCountsJson[]>('dsales_new_leads_counts', { p_owner: owner, p_brand: brand || null });
+  return rows?.[0] ?? null;
+}
+/**
+ * บันทึกการติดต่อของห้องลูกค้าใหม่ (ไม่ใช่ dsales_log — ไม่เข้า Direct Sale / ค่าคอม) · closedAt null = วันนี้ (เวลาไทย) ฝั่ง SQL
+ * บันทึกซ้ำบนห้องที่ won แล้ว: bills / closedAt / amount ที่เป็น null = คงค่าเดิม
+ */
+export interface NewLeadLogInput {
+  msId: string; type: ContactType; result: string; note: string; status: LeadStatus;
+  callback: string | null; interest: string; bills: string[] | null; amount: number | null; closedAt: string | null;
+}
+/** forUser = หัวหน้าบันทึกในนามเซลล์คนนั้น (view-as) */
+export const logNewLead = (x: NewLeadLogInput, forUser?: string | null) =>
+  call<NewLeadFollowJson>('dsales_new_lead_log', {
+    p_ms: Number(x.msId), p_type: x.type, p_result: x.result, p_note: x.note, p_status: x.status, p_callback: x.callback,
+    p_interest: x.interest, p_bills: x.bills, p_amount: x.amount, p_closed_at: x.closedAt, ...(forUser ? { p_for: forUser } : {}),
+  });
+export const getNewLeadHistory = (msId: string) => call<NewLeadLogJson[]>('dsales_new_lead_history', { p_ms: Number(msId) });
+/** ข้อความที่พิมพ์ชนะ template (template id ใช้ตรวจแบรนด์ + เก็บใน batch) · ข้อความว่าง = null */
+const newLeadSendArgs = (msIds: string[], templateId: string | null, text: string, forUser?: string | null) => ({
+  p_ms: msIds.map(Number), p_template: templateId || null, p_text: text.trim() || null, ...(forUser ? { p_for: forUser } : {}),
+});
+export const previewNewLeadSend = (msIds: string[], templateId: string | null, text: string, forUser?: string | null) =>
+  call<NewLeadPreviewRow[]>('dsales_new_lead_send_preview', newLeadSendArgs(msIds, templateId, text, forUser));
+export const sendNewLeads = (msIds: string[], templateId: string | null, text: string, forUser?: string | null) =>
+  call<NewLeadSendResult>('dsales_new_lead_send', newLeadSendArgs(msIds, templateId, text, forUser));

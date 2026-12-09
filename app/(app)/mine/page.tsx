@@ -1,5 +1,11 @@
-import { BasePage } from '@/components/campaigns/BasePage';
+import { Suspense } from 'react';
+import { MineTabs } from '@/components/newLeads/MineTabs';
 
+// MineTabs อ่านแท็บด้วย useSearchParams → ต้องอยู่ใน Suspense ตอน prerender
 export default function MinePage() {
-  return <BasePage scope="mine" />;
+  return (
+    <Suspense fallback={null}>
+      <MineTabs />
+    </Suspense>
+  );
 }

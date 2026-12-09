@@ -1,5 +1,5 @@
 import { upsertLead } from '@/lib/api/map';
-import type { Brand, Campaign, DemoCustomer, Lead, LeadJson, OutreachDemo, Rep } from '@/lib/api/types';
+import type { Brand, Campaign, DemoCustomer, Lead, LeadJson, NewLeadDemoLogJson, NewLeadRowJson, OutreachDemo, Rep } from '@/lib/api/types';
 import { DEFAULT_RFM_CONFIG, type RfmSeg } from '@/lib/domain/rfm';
 import { effectiveBrand, type BrandScope } from '@/lib/domain/brand';
 import { effectiveViewAs } from '@/lib/domain/viewAs';
@@ -37,6 +37,10 @@ export interface LoadedPayload {
   rfmConfig: RfmSeg[];
   /** ข้อมูลตัวอย่างของหน้าส่งข้อความ (template / ชุดที่ส่ง / worker) — โหมด fixture เท่านั้น ล็อกอินจริงไม่มี */
   outreachDemo?: OutreachDemo | null;
+  /** ลูกค้าใหม่ตัวอย่างของแท็บ "ลูกค้าใหม่" ใน /mine — โหมด fixture เท่านั้น ล็อกอินจริงไม่มี */
+  newLeadsDemo?: NewLeadRowJson[] | null;
+  /** บันทึกการติดต่อตัวอย่างของแท็บ "ลูกค้าใหม่" (ทุกห้อง) — โหมด fixture เท่านั้น */
+  newLeadLogsDemo?: NewLeadDemoLogJson[] | null;
 }
 /** expired = session หมดอายุระหว่างใช้งาน (ต้องล็อกอินใหม่) */
 export type Phase = 'loading' | 'ready' | 'no-access' | 'inactive' | 'expired' | 'error';
@@ -69,13 +73,15 @@ export type Action =
   | { type: 'setUi'; patch: Partial<UiFilters> }
   | { type: 'setPool'; patch: Partial<PoolUi> }
   | { type: 'invalidatePool' }
+  /** โหมด fixture: บันทึก/ส่งข้อความของแท็บลูกค้าใหม่เขียนในหน่วยความจำ (แถว + บันทึก แทนทั้งชุด) */
+  | { type: 'setNewLeadsDemo'; rows: NewLeadRowJson[]; logs: NewLeadDemoLogJson[] }
   /** ไม่อยู่ใน DATA_ACTIONS: ตั้งจาก localStorage ได้ก่อนโหลดข้อมูลเสร็จ */
   | { type: 'setBrand'; brand: BrandScope }
   /** ไม่อยู่ใน DATA_ACTIONS เช่นกัน · ตอน loaded ปรับตามสิทธิ์/รายชื่อทีม */
   | { type: 'setViewAs'; id: string | null };
 
 const DATA_ACTIONS: ReadonlySet<Action['type']> = new Set<Action['type']>([
-  'upsertLead', 'patchLead', 'removeLead', 'upsertCampaign', 'upsertRep', 'setUi', 'setPool', 'invalidatePool',
+  'upsertLead', 'patchLead', 'removeLead', 'upsertCampaign', 'upsertRep', 'setUi', 'setPool', 'invalidatePool', 'setNewLeadsDemo',
 ]);
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -118,6 +124,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, pool: { ...state.pool, ...action.patch } };
     case 'invalidatePool':
       return { ...state, poolVersion: state.poolVersion + 1 };
+    case 'setNewLeadsDemo':
+      return { ...state, newLeadsDemo: action.rows, newLeadLogsDemo: action.logs };
     case 'setBrand':
       return { ...state, brand: action.brand };
     case 'setViewAs':

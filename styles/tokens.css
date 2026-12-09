@@ -57,6 +57,11 @@
   --rfm-cold: #DDF2E4;            --rfm-cold-fg: #0E3D20;
   --rfm-lost: #FDECC8;            --rfm-lost-fg: #4A2B05;
 
+  /* deal stage on the new-lead tab (JST room tags hot_ / warm_ / cold_) — NOT the RFM groups above (those are green) */
+  --stage-hot: #B93A0B;   --stage-hot-soft: #FFEDE4;
+  --stage-warm: #855C00;  --stage-warm-soft: #FDF3D3;
+  --stage-cold: #3D5A86;  --stage-cold-soft: #E9EFF7;
+
   /* shape */
   --radius-sm: 6px;
   --radius: 10px;
@@ -88,6 +93,8 @@
     --rfm-promising: #24406F; --rfm-promising-fg: #D6E4FD; --rfm-need-attention: #5A2748; --rfm-need-attention-fg: #F8DDEE;
     --rfm-hot: #6FD69A; --rfm-hot-fg: #06281A; --rfm-warm: #2E6B46; --rfm-warm-fg: #DFF5E7;
     --rfm-cold: #1D3A29; --rfm-cold-fg: #CFEBD9; --rfm-lost: #4A3A1A; --rfm-lost-fg: #FBE7BF;
+    --stage-hot: #FF9F73; --stage-hot-soft: #3D2116; --stage-warm: #F0C75A; --stage-warm-soft: #342A11;
+    --stage-cold: #A8BEDF; --stage-cold-soft: #1F2939;
     color-scheme: dark;
   }
 }
@@ -107,5 +114,7 @@
   --rfm-promising: #24406F; --rfm-promising-fg: #D6E4FD; --rfm-need-attention: #5A2748; --rfm-need-attention-fg: #F8DDEE;
   --rfm-hot: #6FD69A; --rfm-hot-fg: #06281A; --rfm-warm: #2E6B46; --rfm-warm-fg: #DFF5E7;
   --rfm-cold: #1D3A29; --rfm-cold-fg: #CFEBD9; --rfm-lost: #4A3A1A; --rfm-lost-fg: #FBE7BF;
+  --stage-hot: #FF9F73; --stage-hot-soft: #3D2116; --stage-warm: #F0C75A; --stage-warm-soft: #342A11;
+  --stage-cold: #A8BEDF; --stage-cold-soft: #1F2939;
   color-scheme: dark;
 }
