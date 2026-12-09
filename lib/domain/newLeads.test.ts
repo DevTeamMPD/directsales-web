@@ -126,7 +126,7 @@ describe('owner picker / filtered / empty text', () => {
     expect(emptyNewLeadsText({ busy: true, filtered: false, failed: true })).toBe('กำลังโหลด…');
     expect(emptyNewLeadsText({ busy: false, filtered: true, failed: true })).toBe('');
     expect(emptyNewLeadsText({ busy: false, filtered: true })).toBe('ไม่พบลูกค้าใหม่ที่ตรงกับตัวกรอง');
-    expect(emptyNewLeadsText({ busy: false, filtered: false })).toBe('ยังไม่มีลูกค้าใหม่ที่ทักมาใน 30 วัน');
+    expect(emptyNewLeadsText({ busy: false, filtered: false })).toBe('ยังไม่มีลูกค้าใหม่ที่ทักมาใน 30 วัน (LINE 120 วัน)');
   });
 });
 

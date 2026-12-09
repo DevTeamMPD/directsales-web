@@ -30,6 +30,9 @@ begin
   select coalesce(max(id), 0) into v_mid from public.iim_messages;
   insert into dsales.dsales_settings (key, value) values ('new_leads_last_msg_id', to_jsonb(v_mid))
     on conflict (key) do update set value = excluded.value;
+  -- ทุกช่องทาง 30 วัน (new_lead_max_days) — LINE 120 วันตรวจใน 37_new_leads_line_120d.sql
+  insert into dsales.dsales_settings (key, value) values ('new_lead_max_days_by_channel', '{}'::jsonb)
+    on conflict (key) do update set value = excluded.value;
 
   insert into public.iim_sessions (ms_id, customer, channel, page, tags, last_time, fetched_at) values
     (-9101, 'ZZ ลูกค้า 1', 'Facebook', 'Bebeplayofficial', '[{"text":"Admin_ZZT","color":"blue"},{"text":"Ad response","color":"grey"}]', now() + interval '7 hours', now()),

@@ -34,7 +34,7 @@ import { useNewLeadCounts } from './useNewLeadCounts';
 export interface NewLeadsShared { owner: string; counts: NewLeadCounts | null; version: number; bump: () => void }
 
 /**
- * แท็บ "ลูกค้าใหม่" ของ /mine — ห้องแชตที่ลูกค้าทักมาใน 30 วันแต่ยังไม่มี order (dsales_new_leads_list)
+ * แท็บ "ลูกค้าใหม่" ของ /mine — ห้องแชตที่ลูกค้าทักมาใน 30 วัน (LINE 120 วัน — setting new_lead_max_days_by_channel) แต่ยังไม่มี order (dsales_new_leads_list)
  * - ชิป ทั้งหมด / เร่งด่วน / หลุดกรอบ + จำนวน (dsales_new_leads_counts) · ค้นชื่อ debounce 300 ms · 50 แถว/หน้า
  * - สถานะดีล (tag hot_/warm_/cold_ ใน JST — ไม่ใช่กลุ่ม RFM): ป้ายในแถว · ชิป "Hot N" กับช่องเลือกสถานะดีลใช้ state เดียวกัน
  *   (กดชิป = Hot ↔ ทั้งหมด, เลือก Warm/Cold/ยังไม่มีสถานะ ในช่องเลือกแล้วชิปไม่กด) และกรองร่วมกับชิปเวลาตอบ (AND)
