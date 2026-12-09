@@ -1,13 +1,13 @@
 -- dsales: แท็บ "ลูกค้าใหม่" เก็บห้อง LINE 120 วัน (ช่องทางอื่น 30 วันเหมือนเดิม) — กู้แชทเก่า B2C (การ์ด APP-464, PO ตัดสิน 2026-12-09)
 -- เหตุผล: ห้อง LINE ที่ลูกค้าถามซื้อแล้วเงียบเกิน 30 วันหลุดจากแท็บ ทั้งที่ LINE ส่งข้อความได้ทุกเมื่อ (ไม่มีกรอบ 7 วันแบบ Meta)
 -- 1) setting new_lead_max_days_by_channel = {"Line": 120} (ช่องทางที่ไม่อยู่ในนี้ใช้ new_lead_max_days = 30)
--- 2) dsales_new_lead_max_days(channel) (ภายใน) — จำนวนวันของช่องทาง (ไม่สนตัวพิมพ์ · ค่าที่ไม่ใช่ตัวเลข ≥ 1 → ค่ากลาง)
+-- 2) dsales_new_lead_max_days(channel) (ภายใน) — จำนวนวันของช่องทาง (ไม่สนตัวพิมพ์ · รับเฉพาะตัวเลขจำนวนเต็ม 1–365 วัน นอกนั้นใช้ค่ากลาง)
 -- 3) dsales_refresh_new_leads(): เหมือน 20261204110000 แต่ใช้จำนวนวันตามช่องทางทั้ง 3 จุด (candidate / เงื่อนไขเข้า / ลบแถวเก่า)
 --    + search_path ปักหมุด pg_temp ท้ายสุด + คืน max_days ในผล
 --    list / counts / scoped ไม่ต้องแก้: อ่านจากตาราง dsales_new_leads ที่ refresh คัดแล้ว (ไม่มีเงื่อนไขวันของตัวเอง)
 --    ส่งข้อความ (dsales_new_lead_send_plan) ไม่ต้องแก้: window_closed ตรวจเฉพาะ facebook / instagram
 -- 4) เติมห้อง LINE 31–120 วัน: ห้องที่เงียบ fetched_at ไม่ขยับ รอบ incremental จึงไม่หยิบ → ล้าง new_leads_refreshed_at แล้ว refresh เต็ม 1 รอบ
---    (ถ้าชน cron ที่ถือ lock อยู่ refresh คืน skipped — key ถูกล้างแล้ว cron รอบถัดไปจึงสแกนเต็มแทน)
+--    รอ advisory lock ของ refresh สูงสุด 30 วินาทีก่อนล้าง key เพื่อให้ cron รุ่นเดิมเขียน checkpoint เสร็จก่อน
 --
 -- Rollback (เลือกอย่างใดอย่างหนึ่ง):
 --   ก) ไม่แตะโค้ด: update dsales.dsales_settings set value = '{}'::jsonb where key = 'new_lead_max_days_by_channel';
@@ -24,15 +24,17 @@ insert into dsales.dsales_settings (key, value) values
 on conflict (key) do nothing;
 
 -- 2)
+-- แปลงเฉพาะ JSON number เป็น numeric แล้วเช็กช่วงและเศษก่อนแปลงเป็น integer เพื่อกัน overflow
 create or replace function dsales.dsales_new_lead_max_days(p_channel text)
 returns integer
 language sql stable set search_path to 'dsales', 'public', 'pg_temp' as $$
   select coalesce(
-    (select floor((e.value #>> '{}')::numeric)::int
+    (select d.days::int
      from jsonb_each(case when jsonb_typeof(dsales.dsales_setting('new_lead_max_days_by_channel')) = 'object'
                           then dsales.dsales_setting('new_lead_max_days_by_channel') else '{}'::jsonb end) e
+     cross join lateral (select case when jsonb_typeof(e.value) = 'number' then e.value::numeric end as days) d
      where lower(btrim(e.key)) = lower(btrim(p_channel))
-       and jsonb_typeof(e.value) = 'number' and (e.value #>> '{}')::numeric >= 1
+       and d.days between 1 and 365 and d.days = trunc(d.days)
      order by e.key limit 1),
     (dsales.dsales_setting('new_lead_max_days') #>> '{}')::int,
     30)
@@ -168,5 +170,8 @@ end $$;
 revoke all on function dsales.dsales_refresh_new_leads() from public, anon, authenticated;
 
 -- 4) refresh เต็ม 1 รอบ เพื่อเติมห้อง LINE 31–120 วันที่เงียบอยู่
+-- ถือ lock จนจบ transaction และ refresh ใน session เดียวกันขอ lock เดิมซ้ำได้
+set local lock_timeout = '30s';
+select pg_advisory_xact_lock(hashtext('dsales_refresh_new_leads'));
 delete from dsales.dsales_settings where key = 'new_leads_refreshed_at';
 select dsales.dsales_refresh_new_leads();
