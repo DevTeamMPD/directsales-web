@@ -198,5 +198,5 @@ export function demoNewLeads(
 export function emptyNewLeadsText(o: { busy: boolean; filtered: boolean; failed?: boolean }): string {
   if (o.busy) return 'กำลังโหลด…';
   if (o.failed) return '';
-  return o.filtered ? 'ไม่พบลูกค้าใหม่ที่ตรงกับตัวกรอง' : 'ยังไม่มีลูกค้าใหม่ที่ทักมาใน 30 วัน';
+  return o.filtered ? 'ไม่พบลูกค้าใหม่ที่ตรงกับตัวกรอง' : 'ยังไม่มีลูกค้าใหม่ที่ทักมาใน 30 วัน (LINE 120 วัน)';
 }
