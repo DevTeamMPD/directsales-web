@@ -1,16 +1,17 @@
--- dsales: แท็บ "ลูกค้าใหม่" เก็บห้อง LINE 120 วัน (ช่องทางอื่น 30 วันเหมือนเดิม) — กู้แชทเก่า B2C (การ์ด APP-464, PO ตัดสิน 2026-12-09)
+-- dsales: แท็บ "ลูกค้าใหม่" เก็บห้อง LINE ของ Direct Sale 120 วัน (ช่องทางอื่น 30 วัน) — APP-464, PO ตัดสิน 2026-12-09
 -- เหตุผล: ห้อง LINE ที่ลูกค้าถามซื้อแล้วเงียบเกิน 30 วันหลุดจากแท็บ ทั้งที่ LINE ส่งข้อความได้ทุกเมื่อ (ไม่มีกรอบ 7 วันแบบ Meta)
 -- 1) setting new_lead_max_days_by_channel = {"Line": 120} (ช่องทางที่ไม่อยู่ในนี้ใช้ new_lead_max_days = 30)
 -- 2) dsales_new_lead_max_days(channel) (ภายใน) — จำนวนวันของช่องทาง (ไม่สนตัวพิมพ์ · รับเฉพาะตัวเลขจำนวนเต็ม 1–365 วัน นอกนั้นใช้ค่ากลาง)
 -- 3) dsales_refresh_new_leads(): เหมือน 20261204110000 แต่ใช้จำนวนวันตามช่องทางทั้ง 3 จุด (candidate / เงื่อนไขเข้า / ลบแถวเก่า)
+--    รับเฉพาะห้อง LINE ที่เพจอยู่ใน page_brand_map ชุดเดียวกับที่ Direct Sale ใช้เลือกห้องส่งข้อความ
 --    + search_path ปักหมุด pg_temp ท้ายสุด + คืน max_days ในผล
 --    list / counts / scoped ไม่ต้องแก้: อ่านจากตาราง dsales_new_leads ที่ refresh คัดแล้ว (ไม่มีเงื่อนไขวันของตัวเอง)
---    ส่งข้อความ (dsales_new_lead_send_plan) ไม่ต้องแก้: window_closed ตรวจเฉพาะ facebook / instagram
+--    ห้อง lost ยังส่งได้ตามเกณฑ์เดิมของ dsales_new_lead_send_plan
 -- 4) เติมห้อง LINE 31–120 วัน: ห้องที่เงียบ fetched_at ไม่ขยับ รอบ incremental จึงไม่หยิบ → ล้าง new_leads_refreshed_at แล้ว refresh เต็ม 1 รอบ
 --    รอ advisory lock ของ refresh สูงสุด 30 วินาทีก่อนล้าง key เพื่อให้ cron รุ่นเดิมเขียน checkpoint เสร็จก่อน
 --
 -- Rollback (เลือกอย่างใดอย่างหนึ่ง):
---   ก) ไม่แตะโค้ด: update dsales.dsales_settings set value = '{}'::jsonb where key = 'new_lead_max_days_by_channel';
+--   ก) ย้อนเฉพาะช่วงวัน: update dsales.dsales_settings set value = '{}'::jsonb where key = 'new_lead_max_days_by_channel';
 --      → refresh รอบถัดไป (นาทีที่ 15/45) ลบห้องที่เกิน 30 วันเอง
 --   ข) ถอนทั้งหมด: สร้าง dsales_refresh_new_leads() ใหม่ตามข้อ 3) ของ 20261204110000 แล้ว
 --      revoke all on function dsales.dsales_refresh_new_leads() from public, anon, authenticated;
@@ -51,6 +52,17 @@ declare
   v_max int := coalesce((dsales.dsales_setting('new_lead_max_days') #>> '{}')::int, 30);
   v_off interval := coalesce((dsales.dsales_setting('chat_tz_offset') #>> '{}')::interval, interval '7 hours');
   v_ch text[] := array(select jsonb_array_elements_text(coalesce(dsales.dsales_setting('new_lead_channels'), '[]'::jsonb)));
+  -- กลับด้าน page_brand_map เป็น {เพจ: แบรนด์} เพื่อใช้คัด LINE และระบุแบรนด์ด้วยข้อมูลชุดเดียว
+  v_page_brands jsonb := (
+    select coalesce(jsonb_object_agg(page, brand), '{}'::jsonb)
+    from (
+      select p.page, min(lower(b.key)) as brand
+      from jsonb_each(coalesce(dsales.dsales_setting('page_brand_map'), '{}'::jsonb)) b
+      cross join lateral jsonb_array_elements_text(b.value) p(page)
+      where p.page is not null
+      group by p.page
+    ) pages
+  );
   -- ตามช่องทาง: {"Line": 120, "Facebook": 30, ...} คีย์ = ค่าใน new_lead_channels ตรงตัว (= iim_sessions.channel)
   v_by jsonb := (select coalesce(jsonb_object_agg(c, dsales.dsales_new_lead_max_days(c)), '{}'::jsonb) from unnest(v_ch) c);
   -- ขอบหยาบ = ช่องทางที่ยาวสุด (กรองก่อนเทียบรายช่องทาง)
@@ -72,11 +84,13 @@ begin
   create temp table _nl_cand on commit drop as
     select s.ms_id from public.iim_sessions s
     where s.channel = any (v_ch) and s.last_time - v_off >= v_from
+      and (lower(btrim(s.channel)) <> 'line' or v_page_brands ? s.page)
       and s.last_time - v_off >= now() - make_interval(days => coalesce((v_by ->> s.channel)::int, v_max)) -- ตามช่องทาง
       and (v_since = '-infinity'::timestamptz or s.fetched_at >= v_since - interval '1 hour')
     union
     select s.ms_id from public.iim_sessions s
     where v_last_id > 0 and s.channel = any (v_ch)
+      and (lower(btrim(s.channel)) <> 'line' or v_page_brands ? s.page)
       and s.ms_id in (select m.ms_id from public.iim_messages m where m.id > v_last_id and m.dir = 'customer');
   get diagnostics v_cand = row_count;
 
@@ -88,10 +102,6 @@ begin
     where m.ms_id in (select ms_id from _nl_cand)
     group by m.ms_id
   ),
-  pmap as (
-    select lower(b.key) as brand, jsonb_array_elements_text(b.value) as page
-    from jsonb_each(coalesce(dsales.dsales_setting('page_brand_map'), '{}'::jsonb)) b
-  ),
   tagmap as (
     select distinct on (lower(t.tag)) lower(t.tag) as tag, m.user_id
     from dsales.dsales_members m cross join unnest(m.jst_tags) as t(tag)
@@ -99,7 +109,7 @@ begin
     order by lower(t.tag), m.user_id
   ),
   src as (
-    select s.ms_id, s.channel, s.page, (select pm.brand from pmap pm where pm.page = s.page limit 1) as brand, s.customer as name,
+    select s.ms_id, s.channel, s.page, v_page_brands ->> s.page as brand, s.customer as name,
            tg.tag as owner_tag, tm.user_id as owner_id, g.first_at, g.last_at, lt.text as last_text, ad.post_id, ad.ad_title,
            st.stage, st.stage_tag
     from _nl_cand c
@@ -146,6 +156,13 @@ begin
 
   delete from dsales.dsales_new_leads n
   where n.last_customer_at < now() - make_interval(days => coalesce((v_by ->> n.channel)::int, v_max)) -- ตามช่องทาง
+     or (lower(btrim(n.channel)) = 'line' and not coalesce(v_page_brands ? n.page, false))
+     -- ห้องอาจเปลี่ยนเพจหรือช่องทางใน JST โดยแถวสรุปยังมีค่าเดิม
+     or exists (
+       select 1 from public.iim_sessions s
+       where s.ms_id = n.ms_id and lower(btrim(s.channel)) = 'line'
+         and not coalesce(v_page_brands ? s.page, false)
+     )
      or dsales.dsales_new_lead_out(n.ms_id, v_tags, v_pre);
   get diagnostics v_del = row_count;
 

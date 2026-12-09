@@ -126,6 +126,14 @@ describe('send preview (โหมด fixture แบบเดียวกับ d
     expect(nlSendDoneText({ queued: 3, skipped: [] })).toBe('เข้าคิวส่งข้อความ 3 ห้อง');
     expect(demoNewLeadSend(rows, demoNewLeadPreview(rows, ['3'], opt)).result.batch_id).toBeNull();
   });
+  it('keeps an older LINE room eligible for sending after it is marked lost', () => {
+    const lost = row({ channel: 'Line', last_customer_at: at(31 * 24), win: 'none', hours_left: null, follow_status: 'lost' });
+    const preview = demoNewLeadPreview([lost], ['1'], opt);
+    expect(preview).toMatchObject([{ ms_id: 1, skip: null }]);
+    const { result, rows } = demoNewLeadSend([lost], preview);
+    expect(result).toMatchObject({ queued: 1, skipped: [] });
+    expect(rows[0]).toMatchObject({ queued: true, follow_status: 'lost' });
+  });
   it('default brand = most rooms of the selection (tie → Bebeplay)', () => {
     expect(nlDefaultBrand([{ brand: 'hosttail' }, { brand: 'hosttail' }, { brand: 'bebeplay' }])).toBe('hosttail');
     expect(nlDefaultBrand([{ brand: 'hosttail' }, { brand: 'bebeplay' }])).toBe('bebeplay');
