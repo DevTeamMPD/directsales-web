@@ -131,6 +131,7 @@ migration `20261117100000_dsales_members_only.sql`, `20261117100100_dsales_acces
 - `dsales_register()` **ไม่เพิ่มสมาชิกอัตโนมัติแล้ว** (เหลือแค่ตรวจสิทธิ์) หัวหน้าเพิ่มสมาชิกด้วยอีเมลในหน้าตั้งค่า (`dsales_add_member` บัญชีต้องมีใน `auth.users` อยู่แล้ว) ต้องมีหัวหน้า active อย่างน้อย 1 คนเสมอ (`last_admin`) และปิดใช้งานตัวเองไม่ได้ (`cannot_deactivate_self`)
 - RLS ของตารางต้องเป็นสมาชิก active (`dsales_is_member()`) ห้ามเขียน `dsales_members` ตรง ๆ RPC จัดการสมาชิกใช้ advisory lock
 - หน้าเว็บ (Next.js) ไม่เขียนตารางตรงยกเว้น `dsales_campaigns` (insert/update ตาม RLS ของหัวหน้า)
+- กฎ RLS ของ `dsales_leads` / `dsales_interactions` เรียก `dsales_is_admin()` / `dsales_is_member()` ผ่าน `(select ...)` (migration `20261212161859_dsales_rls_initplan.sql`, ใช้กับฐานข้อมูลจริงแล้ว 2026-12-12) ฐานข้อมูลจึงตรวจครั้งเดียวต่อคำสั่งแทนทุกแถว ผลเท่าเดิม: หัวหน้าเห็น 424 ลีด / 737 บันทึก, เซลล์เห็นเฉพาะของตัวเอง, คนนอกเห็น 0
 
 ### ฐานลูกค้าและ cron
 
