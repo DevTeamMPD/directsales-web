@@ -8,3 +8,6 @@ test-results/
 playwright-report/
 next-env.d.ts
 .screens/
+
+# tools/ad-posts: ข้อมูลแชตจาก production + ผล AI (ไม่ commit)
+tools/ad-posts/data/
