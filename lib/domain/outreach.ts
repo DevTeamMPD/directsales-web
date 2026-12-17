@@ -1,5 +1,5 @@
 import type {
-  BatchItem, Brand, ChatRoom, DemoCustomer, EnqueueSkipReason, Lead, OutreachCounts, OutreachStatus, PreviewRow, Template, WorkerRoom, WorkerRow, WorkerState,
+  BatchItem, Brand, ChatRoom, DemoCustomer, EnqueueSkipReason, Lead, OutreachCounts, OutreachStatus, PreviewRow, Template, TemplateAudience, WorkerRoom, WorkerRow, WorkerState,
   WorkerStatus,
 } from '@/lib/api/types';
 import { BRAND, PLAT } from '@/lib/constants';
@@ -339,7 +339,9 @@ export function validateTemplate(name: string, body: string): string | null {
   return null;
 }
 
-export const activeTemplates = (ts: ReadonlyArray<Template>, brand: Brand): Template[] => ts.filter((t) => t.brand === brand && t.active);
+/** template ที่เปิดใช้ของแบรนด์นั้น · audience = เฉพาะที่ใช้กับกลุ่มนั้น (ไม่มี audience = ใช้ได้ทุกกลุ่ม) */
+export const activeTemplates = (ts: ReadonlyArray<Template>, brand: Brand, audience?: TemplateAudience): Template[] =>
+  ts.filter((t) => t.brand === brand && t.active && (!audience || !t.audience?.length || t.audience.includes(audience)));
 
 /** แทน/เพิ่ม template ในรายการ (ผลของ dsales_template_save) */
 export function upsertTemplate(ts: ReadonlyArray<Template>, t: Template): Template[] {

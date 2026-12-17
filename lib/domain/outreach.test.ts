@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatRoom, DemoCustomer, WorkerStatus } from '@/lib/api/types';
 import {
-  batchProgress, CLOUD_WORKER_ID, standbyActive, workerRole, brandRoomCounts, brandRoomHint, channelLabel, countBadges, DEFAULT_MAX_BATCH, defaultOutreachBrand, demoPreview, canBePrimary, hasPending, isWorkerOnline, itemErrorText, itemsPending, maxBatch,
+  activeTemplates, batchProgress, CLOUD_WORKER_ID, standbyActive, workerRole, brandRoomCounts, brandRoomHint, channelLabel, countBadges, DEFAULT_MAX_BATCH, defaultOutreachBrand, demoPreview, canBePrimary, hasPending, isWorkerOnline, itemErrorText, itemsPending, maxBatch,
   leadSelectable, leadSelRow, pageCheckState, phoneCheckState, pruneSelection, renderTemplate, roomLabel, SAMPLE_VALUES, selectionBar, setPageSelected, setPhones, shouldPoll, skipLabel, splitPreview, statusBadge, statusLabel,
   skipReasonText, TEMPLATE_VARS, TEST_MODE_TEXT, togglePhone, toggleRoom, toggleSelect, toSelRow, upsertTemplate, validateSettings, validateTemplate, workerBadge, workerBanners, workerStateLabel, type SelRow,
 } from './outreach';
@@ -169,6 +169,18 @@ describe('worker', () => {
 });
 
 describe('templates', () => {
+  it('activeTemplates: brand + active, and the audience when given', () => {
+    const base = { body: 'b', updated_at: null };
+    const ts = [
+      { ...base, id: 'a', brand: 'bebeplay' as const, name: 'a', active: true, audience: ['customer' as const] },
+      { ...base, id: 'b', brand: 'bebeplay' as const, name: 'b', active: true, audience: ['new_lead' as const] },
+      { ...base, id: 'c', brand: 'bebeplay' as const, name: 'c', active: false, audience: ['customer' as const, 'new_lead' as const] },
+      { ...base, id: 'd', brand: 'hosttail' as const, name: 'd', active: true, audience: ['customer' as const] },
+    ];
+    expect(activeTemplates(ts, 'bebeplay').map((t) => t.id)).toEqual(['a', 'b']);
+    expect(activeTemplates(ts, 'bebeplay', 'customer').map((t) => t.id)).toEqual(['a']);
+    expect(activeTemplates(ts, 'bebeplay', 'new_lead').map((t) => t.id)).toEqual(['b']);
+  });
   it('replaces {ชื่อ} {สินค้าล่าสุด} {ร้าน}, empty values become empty and are reported', () => {
     expect(renderTemplate('สวัสดี {ชื่อ} จาก {ร้าน} สนใจ {สินค้าล่าสุด} ไหม', { name: 'สมใจ', product: 'เตียง', shop: 'Bebeplay' })).toEqual({
       text: 'สวัสดี สมใจ จาก Bebeplay สนใจ เตียง ไหม', missing: [], unknown: [],
