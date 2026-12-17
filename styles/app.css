@@ -351,6 +351,13 @@ th.r, td.r { text-align: right; }
 .wk-test-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--radius); background: var(--fill-2); }
 .wk-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--divider); }
 
+/* ---------- แท็บทีมเซลล์ + tag JST ---------- */
+.team-row { border-bottom: 1px solid var(--divider); }
+.team-row .list-row { border-bottom: 0; flex-wrap: wrap; }
+.team-row.editing { background: var(--fill-2); margin: 0 -16px; padding: 0 16px; }
+.team-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.team-tag-edit { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
+
 /* ---------- modal ---------- */
 .modal-root {
   position: fixed; inset: 0; z-index: 50; background: var(--scrim);
