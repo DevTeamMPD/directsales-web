@@ -16,6 +16,10 @@ describe('routes', () => {
     expect(routeMeta('/leads', [])).toEqual({ key: 'leads', title: 'Direct Sale', sub: 'ลูกค้าเก่า Direct Sale Lead' });
     expect(routeMeta('/dashboard', [])).toEqual({ key: 'dashboard', title: 'Dashboard', sub: 'ภาพรวมทีม Direct Sale' });
     expect(routeMeta('/setup', [])).toEqual({ key: 'setup', title: 'ตั้งค่า', sub: '' });
+    expect(routeKey('/templates')).toBe('templates');
+    expect(routeMeta('/templates', [])).toEqual({
+      key: 'templates', title: 'Template ข้อความ', sub: 'ข้อความสำเร็จรูปที่ใช้ส่งผ่าน JST · เซลล์เห็นเฉพาะ template ที่เปิดใช้',
+    });
     expect(routeMeta('/mine', [])).toEqual({ key: 'mine', title: 'ลูกค้าของฉัน', sub: '' });
     expect(routeMeta('/pool', [])).toEqual({ key: 'pool', title: 'ถังกลาง', sub: '' });
     expect(routeMeta('/outreach', [])).toEqual({ key: 'outreach', title: 'ส่งข้อความ', sub: '' });
