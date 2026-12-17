@@ -14,11 +14,14 @@ interface SeedFollow { status: LeadStatus; callbackIn?: number; interest?: strin
 interface Seed {
   name: string; channel: string; page: string; brand: string | null; owner: 'me' | 'other' | null; hoursAgo: number; text: string; ad: string | null;
   stage?: string; follow?: SeedFollow;
+  /** หมวด › รุ่น ของโพสต์ [หมวด, รุ่น] · campaign = แคมเปญที่จับคู่ได้ ('?' = ชื่อแอดซ้ำหลายแคมเปญ) · firstAd = แอดแรก (ต่างจากแอดล่าสุด) */
+  seg?: [string, string | null]; campaign?: string; firstAd?: [string, string];
 }
+const FENCE = 'Baby Fence (คอกกั้นเด็ก)';
 const SEEDS: ReadonlyArray<Seed> = [
   {
     name: 'คุณแพรวา', channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', owner: 'me', hoursAgo: 20, text: 'สนใจคอก Homie ไซซ์ 180 ค่ะ', ad: 'VDO3',
-    stage: 'warm_ลูกค้ารอตัดสินใจ',
+    stage: 'warm_ลูกค้ารอตัดสินใจ', seg: [FENCE, 'Homie'], campaign: 'Messages-fbads&bebeplay-Fence-7in1 Homie',
     follow: {
       status: 'callback', callbackIn: 0, interest: 'คอก Homie 180',
       logs: [{ daysAgo: 1, time: '15:20', type: 'call', result: 'คุยแล้ว', note: 'ขอปรึกษาแฟนก่อน นัดโทรกลับวันนี้', status: 'callback', dueIn: 0 }],
@@ -26,7 +29,8 @@ const SEEDS: ReadonlyArray<Seed> = [
   },
   {
     name: 'Mild Ch.', channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', owner: 'me', hoursAgo: 150, text: 'ผ่อนบัตรได้ไหมคะ', ad: 'VDO น้องอคิณ แม่มุ่ย',
-    stage: 'hot_cfแล้วรอชำระ',
+    stage: 'hot_cfแล้วรอชำระ', seg: [FENCE, 'HugBear'], campaign: 'Message-fbads&bebeplay-fence-hugbear',
+    firstAd: ['VDO3', 'Messages-fbads&bebeplay-Fence-7in1 Homie'],
     follow: {
       status: 'following', interest: 'คอก Hug Bear Set',
       logs: [
@@ -40,15 +44,18 @@ const SEEDS: ReadonlyArray<Seed> = [
     follow: { status: 'new', queued: true },
   },
   { name: 'แม่น้องข้าวปั้น', channel: 'Line', page: 'Bebeplayofficial', brand: 'bebeplay', owner: 'me', hoursAgo: 240, text: 'เดี๋ยวขอปรึกษาสามีก่อนนะคะ', ad: null },
-  { name: 'Ploy P.', channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', owner: 'me', hoursAgo: 200, text: 'ขอดูรูปสีเทาค่ะ', ad: 'VDO-ปอม', stage: 'cold_ลูกค้าสนใจสินค้า' },
+  { name: 'Ploy P.', channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', owner: 'me', hoursAgo: 200, text: 'ขอดูรูปสีเทาค่ะ', ad: 'VDO-ปอม', stage: 'cold_ลูกค้าสนใจสินค้า', campaign: '?' },
   {
     name: 'Ton Thanakorn', channel: 'Facebook', page: 'Host Tail', brand: 'hosttail', owner: 'other', hoursAgo: 40, text: 'คอกแมวมีไซซ์ใหญ่ไหม', ad: 'แมวคุณปัง',
+    seg: ['Pet Fence (คอกสัตว์เลี้ยง)', null], campaign: 'Messages-fbads&hosttail-fence-pet home',
     follow: { status: 'following', logs: [{ daysAgo: 1, time: '11:00', type: 'chat', result: 'ตอบกลับแล้ว', note: 'ส่งรูปคอกแมวไซซ์ XL ให้แล้ว', status: 'following' }] },
   },
   { name: 'Jenny Kh.', channel: 'Facebook', page: 'Host Tail', brand: 'hosttail', owner: null, hoursAgo: 160, text: 'ส่งต่างจังหวัดไหมคะ', ad: 'VDO-บิชอง' },
-  { name: 'Bew Siri', channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', owner: null, hoursAgo: 10, text: 'มีหน้าร้านไหมคะ', ad: 'C30101_คอก Hug Bear Set', stage: 'hot_รอสินค้าเข้า' },
+  { name: 'Bew Siri', channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', owner: null, hoursAgo: 10, text: 'มีหน้าร้านไหมคะ', ad: 'C30101_คอก Hug Bear Set', stage: 'hot_รอสินค้าเข้า',
+    seg: [FENCE, 'HugBear'], campaign: 'Message-fbads&bebeplay-fence-hugbear' },
   {
     name: 'Fon Ch.', channel: 'Facebook', page: 'Bebeplayofficial', brand: 'bebeplay', owner: 'other', hoursAgo: 60, text: 'ราคานี้รวมส่งไหมคะ', ad: 'VDO3',
+    seg: [FENCE, 'Homie'], campaign: 'Messages-fbads&bebeplay-Fence-7in1 Homie',
     follow: { status: 'lost', logs: [{ daysAgo: 1, time: '16:45', type: 'chat', result: 'ตอบกลับแล้ว', note: 'ซื้อร้านอื่นไปแล้ว', status: 'lost' }] },
   },
 ];
@@ -86,6 +93,13 @@ export function fixtureNewLeads(today: string, reps: ReadonlyArray<Rep>, meId: s
       ...(f ? {
         follow_status: f.status, callback_date: f.callbackIn == null ? null : dayOf(today, f.callbackIn), interest: f.interest ?? null,
         last_contact_at: last ? logAt(today, last) : null, last_rep_name: last ? nameOf(reps, ownerId ?? meId) : null, queued: !!f.queued,
+      } : {}),
+      ...(s.ad ? {
+        segment_category: s.seg?.[0] ?? null, segment_model: s.seg?.[1] ?? null,
+        ad_match: s.campaign === '?' ? 'ambiguous' as const : s.campaign ? 'name' as const : 'none' as const,
+        campaign_name: s.campaign && s.campaign !== '?' ? s.campaign : null, adset_name: s.campaign && s.campaign !== '?' ? 'Broad 25-45' : null,
+        first_ad_title: s.firstAd?.[0] ?? s.ad, first_ad_at: at,
+        first_campaign_name: s.firstAd ? s.firstAd[1] : s.campaign && s.campaign !== '?' ? s.campaign : null,
       } : {}),
       total_count: SEEDS.length,
     };

@@ -66,8 +66,8 @@ async function openLegacyShell(page: Page) {
   await page.goto(LEGACY);
   await page.locator('#l-demo').click();
   await expect(page.locator('#login')).toBeHidden();
-  // ส่วนที่เว็บใหม่ตั้งใจต่างจาก prototype: กลุ่มเมนู "ฐานลูกค้าเก่า" (+ กลุ่ม RFM, ส่งข้อความ), เมนู Template ข้อความ และกล่อง me แบบล็อกอินแล้ว
-  await page.evaluate(({ person, list, send, rfm, chat }) => {
+  // ส่วนที่เว็บใหม่ตั้งใจต่างจาก prototype: กลุ่มเมนู "ฐานลูกค้าเก่า" (+ กลุ่ม RFM, ส่งข้อความ), เมนูโพสต์โฆษณา, Template ข้อความ และกล่อง me แบบล็อกอินแล้ว
+  await page.evaluate(({ person, list, send, rfm, chat, tag }) => {
     const campaigns = Array.from(document.querySelectorAll('.nav-group')).find((g) => g.textContent === 'แคมเปญ');
     campaigns?.insertAdjacentHTML(
       'beforebegin',
@@ -76,6 +76,11 @@ async function openLegacyShell(page: Page) {
         `<a class="nav-item" href="#pool" data-route="pool"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${list}"></path></svg><span>ถังกลาง</span></a>` +
         `<a class="nav-item" href="#rfm" data-route="rfm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${rfm}"></path></svg><span>กลุ่ม RFM</span></a>` +
         `<a class="nav-item" href="#outreach" data-route="outreach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${send}"></path></svg><span>ส่งข้อความ</span></a>`,
+    );
+    // เมนู Tool: หน้าโพสต์โฆษณา → สินค้า (แยกจากตั้งค่า) อยู่ก่อนตั้งค่า
+    document.querySelector('.nav-item[data-route="setup"]')?.insertAdjacentHTML(
+      'beforebegin',
+      `<a class="nav-item" href="#ad-posts" data-route="ad-posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${tag}"></path></svg><span>โพสต์โฆษณา</span></a>`,
     );
     document.querySelector('.nav-item[data-route="setup"]')?.insertAdjacentHTML(
       'afterend',
@@ -88,7 +93,7 @@ async function openLegacyShell(page: Page) {
       select.innerHTML = '<option>Dev MPD</option>';
       select.disabled = true;
     }
-  }, { person: PATHS.person, list: PATHS.list, send: PATHS.send, rfm: PATHS.rfm, chat: PATHS.chat });
+  }, { person: PATHS.person, list: PATHS.list, send: PATHS.send, rfm: PATHS.rfm, chat: PATHS.chat, tag: PATHS.tag });
   await settle(page);
 }
 

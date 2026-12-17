@@ -1,6 +1,7 @@
 import type { LeadStatus, NewLeadCountsJson, NewLeadRowJson, NewLeadStage, NewLeadWindow, Rep } from '@/lib/api/types';
 import { PAGE, STATUS, type Platform } from '@/lib/constants';
 import { localStamp } from '@/lib/format';
+import { adMatchText } from './adPosts';
 
 // ลูกค้าใหม่ (แท็บใน /mine) — สถานะนาฬิกามาจาก SQL (dsales_new_leads_scoped) ฝั่งเว็บแค่จัดรูปข้อความ
 // spec docs/superpowers/specs/2026-12-04-new-leads-ad-segments-design.md ข้อ 3
@@ -19,6 +20,9 @@ export interface NewLead {
   win: NewLeadWindow; hoursLeft: number | null; silentDays: number;
   followStatus: LeadStatus; callbackDate: string | null; interest: string | null; lastContactAt: string | null; lastContactMs: number;
   lastRepName: string | null; queued: boolean;
+  /** หมวด › รุ่น ของโพสต์ล่าสุด · campaign = แคมเปญของแอดล่าสุด ('ระบุไม่ได้' เมื่อชื่อแอดซ้ำหลายแคมเปญ, '' = ไม่พบ) · first* = แอดแรกที่พาเข้ามา */
+  segmentCategory: string | null; segmentModel: string | null; campaign: string; adset: string;
+  firstAdTitle: string | null; firstAdAt: string | null; firstCampaign: string;
 }
 export interface NewLeadCounts { total: number; urgent: number; expired: number; hot: number; todo: number; today: number }
 export type NewLeadWindowFilter = '' | 'urgent' | 'expired';
@@ -89,6 +93,9 @@ export function mapNewLead(r: NewLeadRowJson): NewLead {
     followStatus: asFollow(r.follow_status), callbackDate: r.callback_date ?? null, interest: r.interest?.trim() || null,
     lastContactAt: localStamp(r.last_contact_at) ?? null, lastContactMs: Number.isNaN(cms) ? 0 : cms,
     lastRepName: r.last_rep_name?.trim() || null, queued: !!r.queued,
+    segmentCategory: r.segment_category?.trim() || null, segmentModel: r.segment_model?.trim() || null,
+    campaign: adMatchText(r.ad_match, r.campaign_name), adset: r.adset_name?.trim() ?? '',
+    firstAdTitle: r.first_ad_title?.trim() || null, firstAdAt: localStamp(r.first_ad_at) ?? null, firstCampaign: r.first_campaign_name?.trim() ?? '',
   };
 }
 
@@ -126,12 +133,12 @@ export const ownerPickReps = (reps: ReadonlyArray<Rep>, meId: string): Rep[] => 
 
 /** มีตัวกรองที่มีผลจริง: ตัวเลือกเจ้าของ (pick) ใช้เฉพาะหัวหน้าที่ไม่ได้ดูในมุมมองเซลล์ (ดู ownerParam) */
 export const newLeadsFiltered = (o: {
-  win: string; stage: string; follow?: string; q: string; isAdmin: boolean; forUser: string | null; pick: string;
-}): boolean => !!o.win || !!o.stage || !!o.follow || !!o.q || (o.isAdmin && !o.forUser && !!o.pick);
+  win: string; stage: string; follow?: string; category?: string; q: string; isAdmin: boolean; forUser: string | null; pick: string;
+}): boolean => !!o.win || !!o.stage || !!o.follow || !!o.category || !!o.q || (o.isAdmin && !o.forUser && !!o.pick);
 
-/** จำนวนบนปุ่ม "ตัวกรอง" (มือถือ): สถานะดีล + ตัวเลือกเจ้าของของหัวหน้า (ชิปเวลาตอบ/การติดตามอยู่บนหน้า ไม่นับ) */
-export const newLeadsSheetCount = (o: { stage: string; isAdmin: boolean; forUser: string | null; pick: string }): number =>
-  (o.stage ? 1 : 0) + (o.isAdmin && !o.forUser && o.pick ? 1 : 0);
+/** จำนวนบนปุ่ม "ตัวกรอง" (มือถือ): สถานะดีล + หมวดสินค้า + ตัวเลือกเจ้าของของหัวหน้า (ชิปเวลาตอบ/การติดตามอยู่บนหน้า ไม่นับ) */
+export const newLeadsSheetCount = (o: { stage: string; category?: string; isAdmin: boolean; forUser: string | null; pick: string }): number =>
+  (o.stage ? 1 : 0) + (o.category ? 1 : 0) + (o.isAdmin && !o.forUser && o.pick ? 1 : 0);
 
 export const mineTabFromSearch = (search: string): MineTab => (new URLSearchParams(search).get('tab') === 'new' ? 'new' : 'old');
 /** query ของแท็บที่เลือก: แก้เฉพาะ tab (ใหม่ = tab=new, เดิม = ลบ tab) query อื่น (ตัวกรองของ BasePage) คงไว้ */
@@ -170,12 +177,15 @@ export function compareNewLeads(a: NewLead, b: NewLead): number {
  */
 export function demoNewLeads(
   rows: ReadonlyArray<NewLeadRowJson>,
-  f: { owner: string; meId: string; brand: string | null; window: string; stage?: string; follow?: string; today: string; q: string; page: number },
+  f: {
+    owner: string; meId: string; brand: string | null; window: string; stage?: string; follow?: string; category?: string; today: string; q: string; page: number;
+  },
 ): { rows: NewLead[]; total: number; counts: NewLeadCounts } {
   const owner = f.owner === 'me' ? f.meId : f.owner;
   const q = f.q.trim().toLowerCase();
   const st = f.stage?.trim().toLowerCase() ?? '';
   const fl = f.follow?.trim().toLowerCase() ?? '';
+  const cat = f.category?.trim().toLowerCase() ?? '';
   const scoped = rows.map(mapNewLead).filter((l) => l.followStatus !== 'won'
     && (owner === 'all' || (owner === 'none' ? l.ownerId === null : l.ownerId === owner)) && (!f.brand || l.brand === f.brand));
   const open = scoped.filter((l) => !isClosedFollow(l.followStatus));
@@ -189,6 +199,7 @@ export function demoNewLeads(
     (!f.window || (l.win === f.window && !isClosedFollow(l.followStatus)))
     && (!st || (st === 'none' ? l.stage === null : l.stage === st))
     && (!fl || (fl === 'todo' && l.followStatus === 'new') || (fl === 'today' && isDueToday(l, f.today)) || (fl === 'closed' && isClosedFollow(l.followStatus)))
+    && (!cat || (cat === 'none' ? l.segmentCategory === null : (l.segmentCategory ?? '').toLowerCase() === cat))
     && (!q || l.chatName.toLowerCase().includes(q)),
   ).sort(compareNewLeads);
   return { rows: hit.slice(f.page * PAGE, (f.page + 1) * PAGE), total: hit.length, counts };

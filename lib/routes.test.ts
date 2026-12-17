@@ -9,6 +9,7 @@ describe('routes', () => {
     expect(routeKey('/mine/')).toBe('mine');
     expect(routeKey('/rfm')).toBe('rfm');
     expect(routeKey('/campaigns/hosttail')).toBe('campaign-hosttail');
+    expect(routeKey('/ad-posts')).toBe('ad-posts');
     expect(routeKey('/nope')).toBe('leads');
     expect(routeKey(null)).toBe('leads');
   });

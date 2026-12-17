@@ -27,6 +27,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Tool', id: 'nav-tool', adminOnly: true,
     items: [
+      { key: 'ad-posts', href: '/ad-posts', label: 'โพสต์โฆษณา', icon: PATHS.tag, id: 'nav-ad-posts' },
       { key: 'setup', href: '/setup', label: 'ตั้งค่า', icon: PATHS.gear, id: 'nav-setup' },
       { key: 'templates', href: '/templates', label: 'Template ข้อความ', icon: PATHS.chat, id: 'nav-templates' },
     ],

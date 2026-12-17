@@ -233,3 +233,34 @@ describe('follow status (สถานะติดตามของลูกค�
     expect(newLeadsFiltered({ win: '', stage: '', follow: '', q: '', isAdmin: false, forUser: null, pick: '' })).toBe(false);
   });
 });
+
+describe('ad segment + campaign (plan 2)', () => {
+  it('maps segment / campaign fields; missing fields = empty', () => {
+    const l = mapNewLead(row({
+      post_id: '1_2', ad_title: 'VDO3', segment_category: 'Baby Fence (คอกกั้นเด็ก)', segment_model: 'Homie', ad_match: 'spend',
+      campaign_name: 'C fence', adset_name: 'S1', first_ad_title: 'VDO1', first_ad_at: '2026-11-01T03:00:00Z', first_campaign_name: 'C old',
+    }));
+    expect(l).toMatchObject({
+      segmentCategory: 'Baby Fence (คอกกั้นเด็ก)', segmentModel: 'Homie', campaign: 'C fence', adset: 'S1',
+      firstAdTitle: 'VDO1', firstAdAt: '2026-11-01T10:00', firstCampaign: 'C old',
+    });
+    expect(mapNewLead(row({ ad_title: 'X', ad_match: 'ambiguous', campaign_name: null }))).toMatchObject({ campaign: 'ระบุไม่ได้' });
+    expect(mapNewLead(row({}))).toMatchObject({ segmentCategory: null, segmentModel: null, campaign: '', adset: '', firstAdTitle: null, firstCampaign: '' });
+  });
+  it('category filter counts as a filter and in the sheet', () => {
+    const o = { win: '', stage: '', q: '', isAdmin: false, forUser: null, pick: '' };
+    expect(newLeadsFiltered({ ...o, category: 'none' })).toBe(true);
+    expect(newLeadsSheetCount({ stage: 'hot', category: 'Pet Mat (แผ่นรองสัตว์เลี้ยง)', isAdmin: false, forUser: null, pick: '' })).toBe(2);
+  });
+  it('demo: category filter (case-insensitive, none = no segment)', () => {
+    const rows = [
+      row({ ms_id: 1, owner_id: 'me', segment_category: 'Baby Fence (คอกกั้นเด็ก)', segment_model: 'Homie' }),
+      row({ ms_id: 2, owner_id: 'me', segment_category: 'Pet Mat (แผ่นรองสัตว์เลี้ยง)' }),
+      row({ ms_id: 3, owner_id: 'me' }),
+    ];
+    const f = { owner: 'me', meId: 'me', brand: null, window: '', today: '2026-11-04', q: '', page: 0 };
+    expect(demoNewLeads(rows, { ...f, category: 'baby fence (คอกกั้นเด็ก)' }).rows.map((l) => l.msId)).toEqual(['1']);
+    expect(demoNewLeads(rows, { ...f, category: 'none' }).rows.map((l) => l.msId)).toEqual(['3']);
+    expect(demoNewLeads(rows, f).total).toBe(3);
+  });
+});

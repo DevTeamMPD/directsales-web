@@ -26,7 +26,7 @@ begin
   assert has_function_privilege('authenticated', 'dsales.dsales_new_lead_send_preview(bigint[],uuid,text,uuid)', 'execute'), 'preview rpc granted';
   assert has_function_privilege('authenticated', 'dsales.dsales_new_lead_send(bigint[],uuid,text,uuid)', 'execute'), 'send rpc granted';
   assert not has_function_privilege('authenticated', 'dsales.dsales_new_lead_send_plan(bigint[],uuid,text,uuid,boolean)', 'execute'), 'send plan is internal';
-  assert has_function_privilege('authenticated', 'dsales.dsales_new_leads_list(text,text,text,text,integer,integer,text,text)', 'execute'), 'list (8 args) granted';
+  assert has_function_privilege('authenticated', 'dsales.dsales_new_leads_list(text,text,text,text,integer,integer,text,text,text)', 'execute'), 'list (9 args, p_category 20261215100000) granted';
   assert (dsales.dsales_setting('new_lead_send_window_hours') #>> '{}')::int = 168, 'new_lead_send_window_hours = 168 (7 วัน, 20261204130000)';
 
   -- 1) ผู้ใช้ + คิวสะอาด + settings (ทั้งหมด rollback)
