@@ -3,7 +3,7 @@ import type { ChatRoom, DemoCustomer, WorkerStatus } from '@/lib/api/types';
 import {
   activeTemplates, batchProgress, CLOUD_WORKER_ID, standbyActive, workerRole, brandRoomCounts, brandRoomHint, channelLabel, countBadges, DEFAULT_MAX_BATCH, defaultOutreachBrand, demoPreview, canBePrimary, hasPending, isWorkerOnline, itemErrorText, itemsPending, maxBatch,
   leadSelectable, leadSelRow, pageCheckState, phoneCheckState, pruneSelection, renderTemplate, roomLabel, SAMPLE_VALUES, selectionBar, setPageSelected, setPhones, shouldPoll, skipLabel, splitPreview, statusBadge, statusLabel,
-  skipReasonText, TEMPLATE_VARS, TEST_MODE_TEXT, togglePhone, toggleRoom, toggleSelect, toSelRow, upsertTemplate, validateSettings, validateTemplate, workerBadge, workerBanners, workerStateLabel, type SelRow,
+  lineCapText, skipReasonText, TEMPLATE_VARS, TEST_MODE_TEXT, testModeBanner, togglePhone, toggleRoom, toggleSelect, toSelRow, upsertTemplate, validateSettings, validateTemplate, workerBadge, workerBanners, workerForm, workerFormChanges, workerStateLabel, type SelRow,
 } from './outreach';
 
 const row = (phone: string, over: Partial<SelRow> = {}): SelRow => ({ phone, name: `ลูกค้า ${phone}`, brands: ['bebeplay'], chat: 'c', taken: null, mine: false, chatBrands: [], ...over });
@@ -314,5 +314,30 @@ describe('Direct Sale selection by phone', () => {
     expect([...togglePhone(new Set(['01', '02']), '01')]).toEqual(['02']);
     expect([...setPhones(new Set(['09']), ['01', '02'], true)].sort()).toEqual(['01', '02', '09']);
     expect([...setPhones(new Set(['01', '02', '09']), ['01', '02'], false)]).toEqual(['09']);
+  });
+});
+
+describe('worker tab', () => {
+  const s: WorkerStatus = {
+    primary: 'office-1', workers: [], queue: { queued: 1, sending: 0, sent_last_hour: 2, line_sent_this_month: 14 },
+    settings: { interval_seconds: 30, line_monthly_cap: 0, test_mode: true, test_ms_ids: [900001, 900002], max_batch: 50 },
+  };
+  it('workerForm + number of unsaved changes', () => {
+    const f = workerForm(s);
+    expect(f).toEqual({ interval: '30', lineCap: '0', testMode: true, testMsIds: [900001, 900002] });
+    expect(workerFormChanges(f, f)).toBe(0);
+    expect(workerFormChanges({ ...f, interval: '45', testMsIds: [900002, 900001] }, f)).toBe(2);
+    expect(workerFormChanges({ ...f, lineCap: '100', testMode: false }, f)).toBe(2);
+    expect(workerFormChanges({ ...f, interval: ' 30 ' }, f)).toBe(0);
+  });
+  it('test-mode banner', () => {
+    const label = (id: number) => `ห้อง ${id}`;
+    expect(testModeBanner(s, label)).toBe('โหมดทดสอบเปิดอยู่ · ข้อความทุกอันส่งไปห้องทดสอบ ห้อง 900001 ยังไม่ถึงลูกค้าจริง');
+    expect(testModeBanner({ ...s, settings: { ...s.settings, test_ms_ids: [] } }, label)).toBe('โหมดทดสอบเปิดอยู่ · ยังไม่ได้เลือกห้องทดสอบ — จะไม่ส่งข้อความใด ๆ');
+    expect(testModeBanner({ ...s, settings: { ...s.settings, test_mode: false } }, label)).toBeNull();
+  });
+  it('LINE this month against the cap', () => {
+    expect(lineCapText(14, 0)).toBe('14 / ไม่จำกัด');
+    expect(lineCapText(1200, 1500)).toBe('1,200 / 1,500');
   });
 });
