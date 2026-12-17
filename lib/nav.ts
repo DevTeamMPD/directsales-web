@@ -24,5 +24,11 @@ export const NAV: NavGroup[] = [
     ],
   },
   { label: 'Overview', items: [{ key: 'dashboard', href: '/dashboard', label: 'Dashboard', icon: PATHS.grid }] },
-  { label: 'Tool', id: 'nav-tool', adminOnly: true, items: [{ key: 'setup', href: '/setup', label: 'ตั้งค่า', icon: PATHS.gear, id: 'nav-setup' }] },
+  {
+    label: 'Tool', id: 'nav-tool', adminOnly: true,
+    items: [
+      { key: 'ad-posts', href: '/ad-posts', label: 'โพสต์โฆษณา', icon: PATHS.tag, id: 'nav-ad-posts' },
+      { key: 'setup', href: '/setup', label: 'ตั้งค่า', icon: PATHS.gear, id: 'nav-setup' },
+    ],
+  },
 ];

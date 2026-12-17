@@ -24,6 +24,8 @@ export const PLAT = {
 export type Platform = keyof typeof PLAT;
 
 export const PAGE = 50;
+/** แถวต่อหน้าของ /ad-posts (= PAGE ใช้ตัวแบ่งหน้าเดียวกับถัง; dsales_ad_posts_list รับสูงสุด 200) */
+export const AD_POSTS_PAGE = PAGE;
 
 export const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'] as const;
 
@@ -67,5 +69,7 @@ export const PATHS = {
   send: 'M2.5 21 23 12 2.5 3 2.5 10l14.5 2-14.5 2z',
   /** บันทึกจากระบบในประวัติลีด (คืนอัตโนมัติ) */
   clock: 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 5h-2v6.2l5.2 3.1 1-1.7-4.2-2.5z',
+  /** เมนูโพสต์โฆษณา → สินค้า (ป้ายสินค้า) */
+  tag: 'M3 3h8l10 10-8 8L3 11zm4.5 2A2.5 2.5 0 1 0 10 7.5 2.5 2.5 0 0 0 7.5 5z',
   trash: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z',
 } as const;

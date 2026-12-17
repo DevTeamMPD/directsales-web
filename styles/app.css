@@ -213,6 +213,21 @@ th.r, td.r { text-align: right; }
 .tag.nl-queued { color: var(--info); background: var(--info-soft); font-weight: 600; }
 .tag.nl-worker-tag { color: var(--violet); background: var(--violet-soft); font-weight: 600; }
 .nl-act { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+/* ad cell: product segment (หมวด › รุ่น) + ad title + campaign (last touch) + first ad when it differs */
+.nl-ad { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.nl-ad .sub { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag.seg-tag { color: var(--accent-strong); background: var(--accent-soft); font-weight: 600; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.nl-camp, .nl-first { font-size: 12px; }
+.nl-camp.muted { font-style: italic; }
+/* /ad-posts */
+.ad-posts .ad-title { font-weight: 600; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-posts .ad-camp { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-posts .ad-seg { display: flex; gap: 6px; align-items: center; }
+.ad-posts .ad-seg .select { min-width: 220px; }
+.tag.src-ai { color: var(--violet); background: var(--violet-soft); font-weight: 600; }
+.tag.src-manual { color: var(--ok); background: var(--ok-soft); font-weight: 600; }
+.seg-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.seg-list .chip.off { opacity: .55; text-decoration: line-through; }
 .nl-cards tbody tr[data-ms] { cursor: pointer; }
 .chip.follow-chip.lead { position: relative; margin-left: 9px; }
 .chip.follow-chip.lead::before {
@@ -648,6 +663,19 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .nl-cards .nl-stage .sub { max-width: none; font-size: 13px; }
   .nl-cards td.c-ch, .nl-cards td.c-ad { font-size: 13px; }
   .nl-cards td.c-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nl-cards .nl-ad { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  .nl-cards .nl-ad .sub { max-width: 100%; }
+  /* /ad-posts card: title / rooms · last seen / segment select / campaign */
+  .ap-cards tbody tr { grid-template-columns: minmax(0, 1fr) max-content; }
+  .ap-cards td.c-name { grid-column: 1; grid-row: 1; min-width: 0; }
+  .ap-cards td.c-rooms { grid-column: 2; grid-row: 1; padding-left: 8px; text-align: right; }
+  .ap-cards td.c-seen { grid-column: 1 / -1; grid-row: 2; }
+  .ap-cards td.c-seg { grid-column: 1 / -1; grid-row: 3; }
+  .ap-cards td.c-camp { grid-column: 1 / -1; grid-row: 4; font-size: 13px; }
+  .ad-posts .ad-title, .ad-posts .ad-camp { max-width: 100%; }
+  .ad-posts .ad-seg .select { flex: 1; min-width: 0; min-height: var(--tap); }
+  .ad-posts .ad-seg .btn { min-height: var(--tap); }
+  .ad-posts .inline-form .input { flex: 1 1 100%; }
   .nl-cards td.c-msg .nl-msg { max-width: none; }
   .nl-cards td.c-act { grid-column: 1 / -1; padding-top: 4px; }
   .nl-cards .nl-act { justify-content: stretch; }

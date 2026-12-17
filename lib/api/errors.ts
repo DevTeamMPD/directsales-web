@@ -53,6 +53,10 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   note_required: 'ใส่เหตุผลในหมายเหตุก่อนบันทึก',
   invalid_amount: 'ยอดที่ปิดได้ต้องเป็นตัวเลขไม่ติดลบ',
   message_required: 'พิมพ์ข้อความหรือเลือก template ก่อนส่ง',
+  // โพสต์โฆษณา + Product Segment (dsales_ad_posts_list / _set / dsales_product_segment_save)
+  invalid_filter: 'ตัวกรองไม่ถูกต้อง',
+  invalid_segment: 'หมวด › รุ่นไม่ถูกต้อง หรือถูกปิดใช้งานแล้ว',
+  duplicate_segment: 'มีหมวด › รุ่นนี้อยู่แล้ว',
 };
 
 /** fetch ล้ม / offline: Chrome "Failed to fetch", Firefox "NetworkError when attempting…", Safari "Load failed", Node "fetch failed" */

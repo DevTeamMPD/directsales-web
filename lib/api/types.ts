@@ -214,6 +214,24 @@ export interface NewLeadRowJson {
   win: NewLeadWindow; hours_left: number | string | null; silent_days: number;
   follow_status?: LeadStatus; callback_date?: string | null; interest?: string | null; last_contact_at?: string | null;
   last_rep_name?: string | null; queued?: boolean;
+  /** หมวด › รุ่น ของโพสต์ล่าสุด (dsales_ad_posts) · แคมเปญของแอดล่าสุด/แอดแรก (dsales_fb_ad_match) — optional: แถวเก่า/ตัวอย่างไม่มี */
+  segment_category?: string | null; segment_model?: string | null;
+  ad_match?: AdMatch | null; campaign_name?: string | null; adset_name?: string | null;
+  first_ad_title?: string | null; first_ad_at?: string | null; first_campaign_name?: string | null;
+  total_count: number | string;
+}
+
+/* ---------- โพสต์โฆษณา + Product Segment (20261215100000) ---------- */
+/** name = ชื่อแอดอยู่แคมเปญเดียว · spend = หลายแคมเปญแต่ใช้เงินวันนั้นแคมเปญเดียว · ambiguous = ระบุไม่ได้ · none = ไม่พบใน fb_ads */
+export type AdMatch = 'name' | 'spend' | 'ambiguous' | 'none';
+/** แถวของ dsales_product_segments_list · model null = ทั้งหมวด · posts = จำนวนโพสต์ที่ตั้งเป็นรายการนี้ */
+export interface ProductSegmentJson { id: number | string; category: string; model: string | null; sort_order: number; active: boolean; posts: number | string }
+/** แถวของ dsales_ad_posts_list · source null = ยังไม่ระบุ */
+export interface AdPostJson {
+  post_id: string; ad_title: string | null; first_seen: string | null; last_seen: string | null; rooms: number | string;
+  segment_id: number | string | null; category: string | null; model: string | null; source: 'ai' | 'manual' | null; ai_note: string | null;
+  updated_by_name: string | null; updated_at: string | null;
+  ad_match: AdMatch | null; fb_ad_id: string | null; adset_name: string | null; campaign_name: string | null;
   total_count: number | string;
 }
 /** todo = ยังไม่ติดต่อ · today = นัดวันนี้หรือเลยนัด (urgent / expired ไม่นับห้องไม่สนใจ/ติดต่อไม่ได้) */

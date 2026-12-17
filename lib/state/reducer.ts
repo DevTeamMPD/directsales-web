@@ -1,5 +1,7 @@
 import { upsertLead } from '@/lib/api/map';
-import type { Brand, Campaign, DemoCustomer, Lead, LeadJson, NewLeadDemoLogJson, NewLeadRowJson, OutreachDemo, Rep } from '@/lib/api/types';
+import type {
+  AdPostJson, Brand, Campaign, DemoCustomer, Lead, LeadJson, NewLeadDemoLogJson, NewLeadRowJson, OutreachDemo, ProductSegmentJson, Rep,
+} from '@/lib/api/types';
 import { DEFAULT_RFM_CONFIG, type RfmSeg } from '@/lib/domain/rfm';
 import { effectiveBrand, type BrandScope } from '@/lib/domain/brand';
 import { effectiveViewAs } from '@/lib/domain/viewAs';
@@ -41,6 +43,9 @@ export interface LoadedPayload {
   newLeadsDemo?: NewLeadRowJson[] | null;
   /** บันทึกการติดต่อตัวอย่างของแท็บ "ลูกค้าใหม่" (ทุกห้อง) — โหมด fixture เท่านั้น */
   newLeadLogsDemo?: NewLeadDemoLogJson[] | null;
+  /** โพสต์โฆษณา + รายการหมวด › รุ่น ตัวอย่าง (/ad-posts, ตัวกรองหมวดของแท็บลูกค้าใหม่) — โหมด fixture เท่านั้น */
+  adPostsDemo?: AdPostJson[] | null;
+  productSegmentsDemo?: ProductSegmentJson[] | null;
 }
 /** expired = session หมดอายุระหว่างใช้งาน (ต้องล็อกอินใหม่) */
 export type Phase = 'loading' | 'ready' | 'no-access' | 'inactive' | 'expired' | 'error';

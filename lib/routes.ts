@@ -2,11 +2,11 @@ import type { Campaign } from '@/lib/api/types';
 import { BRAND } from '@/lib/constants';
 
 /** key เดียวกับ data-route ของ prototype */
-export type RouteKey = 'leads' | 'mine' | 'pool' | 'rfm' | 'outreach' | 'campaign-bebeplay' | 'campaign-hosttail' | 'dashboard' | 'setup';
+export type RouteKey = 'leads' | 'mine' | 'pool' | 'rfm' | 'outreach' | 'campaign-bebeplay' | 'campaign-hosttail' | 'dashboard' | 'setup' | 'ad-posts';
 
 const PATH_KEYS: Record<string, RouteKey> = {
   '/leads': 'leads', '/mine': 'mine', '/pool': 'pool', '/rfm': 'rfm', '/outreach': 'outreach', '/campaigns/bebeplay': 'campaign-bebeplay',
-  '/campaigns/hosttail': 'campaign-hosttail', '/dashboard': 'dashboard', '/setup': 'setup',
+  '/campaigns/hosttail': 'campaign-hosttail', '/dashboard': 'dashboard', '/setup': 'setup', '/ad-posts': 'ad-posts',
 };
 
 const TITLES: Record<Exclude<RouteKey, 'campaign-bebeplay' | 'campaign-hosttail'>, [string, string]> = {
@@ -17,6 +17,7 @@ const TITLES: Record<Exclude<RouteKey, 'campaign-bebeplay' | 'campaign-hosttail'
   outreach: ['ส่งข้อความ', ''],
   dashboard: ['Dashboard', 'ภาพรวมทีม Direct Sale'],
   setup: ['ตั้งค่า', ''],
+  'ad-posts': ['โพสต์โฆษณา', 'ระบุสินค้า (หมวด › รุ่น) ของแต่ละโพสต์ ให้แท็บลูกค้าใหม่กรองตามสินค้าได้'],
 };
 
 export function routeKey(pathname: string | null): RouteKey {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useProductSegments } from '@/components/adPosts/useProductSegments';
 import { POOL_DEBOUNCE_MS } from '@/components/campaigns/PoolPanel';
 import { SelectionBar } from '@/components/campaigns/SelectionBar';
 import { useOutreachMax } from '@/components/campaigns/useOutreachMax';
@@ -12,6 +13,7 @@ import { errorMessage } from '@/lib/api/errors';
 import { rowsTotal } from '@/lib/api/map';
 import { getNewLeads } from '@/lib/api/rpc';
 import { PAGE, PATHS } from '@/lib/constants';
+import { AD_AMBIGUOUS, categoryOptions, segmentLabel, shortCategory } from '@/lib/domain/adPosts';
 import { pageBrand } from '@/lib/domain/brand';
 import { lastContactText, nlPageCheck, nlSetPage, nlToggle } from '@/lib/domain/newLeadFollow';
 import {
@@ -55,6 +57,7 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
   const [win, setWin] = useState<NewLeadWindowFilter>('');
   const [stage, setStage] = useState<NewLeadStageFilter>('');
   const [follow, setFollow] = useState<NewLeadFollowFilter>('');
+  const [category, setCategory] = useState('');
   const [pick, setPick] = useState('');
   const [q, setQ] = useState('');
   const [qKey, setQKey] = useState('');
@@ -95,7 +98,7 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
     let alive = true;
     setLoading(true);
     setData((d) => ({ ...d, err: '' }));
-    getNewLeads({ owner, brand: b || null, window: win, stage, follow, search: qKey, offset: page * PAGE })
+    getNewLeads({ owner, brand: b || null, window: win, stage, follow, category, search: qKey, offset: page * PAGE })
       .then((rows) => {
         if (alive && clampPage(page, rows.length) !== page) {
           setPage((p) => (p === page ? clampPage(p, 0) : p)); // หน้าเกินท้าย (รายการหดระหว่างดู) → ถอยหนึ่งหน้า (โหลดซ้ำเอง)
@@ -113,18 +116,20 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
     return () => {
       alive = false;
     };
-  }, [live, owner, b, win, stage, follow, qKey, page, version, handleAuthError]);
+  }, [live, owner, b, win, stage, follow, category, qKey, page, version, handleAuthError]);
 
   const demo = useMemo(
-    () => (live ? null : demoNewLeads(newLeadsDemo ?? [], { owner, meId, brand: b || null, window: win, stage, follow, today, q: qKey, page })),
-    [live, newLeadsDemo, owner, meId, b, win, stage, follow, today, qKey, page],
+    () => (live ? null : demoNewLeads(newLeadsDemo ?? [], { owner, meId, brand: b || null, window: win, stage, follow, category, today, q: qKey, page })),
+    [live, newLeadsDemo, owner, meId, b, win, stage, follow, category, today, qKey, page],
   );
   const rows = demo ? demo.rows : data.rows;
   const total = demo ? demo.total : data.total;
   const busy = !demo && loading;
   const failed = !demo && !!data.err;
-  const filtered = newLeadsFiltered({ win, stage, follow, q: qKey, isAdmin, forUser, pick });
-  const sheetCount = newLeadsSheetCount({ stage, isAdmin, forUser, pick });
+  const filtered = newLeadsFiltered({ win, stage, follow, category, q: qKey, isAdmin, forUser, pick });
+  const sheetCount = newLeadsSheetCount({ stage, category, isAdmin, forUser, pick });
+  const segments = useProductSegments();
+  const categories = categoryOptions(segments ?? []);
   const emptyText = emptyNewLeadsText({ busy, filtered, failed });
   const pageState = nlPageCheck(sel, rows);
   const bar = selectionBar(sel.size, max, 'ห้อง');
@@ -158,6 +163,12 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
     <div className="filter-fields">
       <select id="nl-stage" className="select" aria-label="สถานะดีล" value={stage} onChange={(e) => pickStage(e.target.value as NewLeadStageFilter)}>
         {STAGE_OPTIONS.map((o) => <option key={o.value || 'all'} value={o.value}>{`สถานะดีล: ${o.label}`}</option>)}
+      </select>
+      <select id="nl-category" className="select" aria-label="สินค้าที่สนใจ (จากโฆษณา)" value={category}
+        onChange={(e) => { setCategory(e.target.value); setPage(0); }}>
+        <option value="">สินค้า: ทั้งหมด</option>
+        {categories.map((c) => <option key={c} value={c}>{`สินค้า: ${shortCategory(c)}`}</option>)}
+        <option value="none">สินค้า: ยังไม่ระบุ</option>
       </select>
       {isAdmin && !forUser ? (
         <select id="nl-owner" className="select" aria-label="เจ้าของ" value={pick} onChange={(e) => { setPick(e.target.value); setPage(0); }}>
@@ -259,7 +270,26 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
                       </span>
                     ) : <span className="sub">—</span>}
                   </td>
-                  <td className={l.adTitle ? 'c-ad' : 'c-ad m-off'}>{l.adTitle ? <span className="sub" title={l.postId ? `post ${l.postId}` : undefined}><span aria-hidden="true">📣</span> {l.adTitle}</span> : <span className="sub">—</span>}</td>
+                  <td className={l.adTitle ? 'c-ad' : 'c-ad m-off'}>
+                    {l.adTitle ? (
+                      <div className="nl-ad">
+                        {l.segmentCategory ? (
+                          <span className="tag seg-tag" data-seg={l.segmentCategory} title={segmentLabel({ category: l.segmentCategory, model: l.segmentModel })}>
+                            {segmentLabel({ category: l.segmentCategory, model: l.segmentModel }, true)}
+                          </span>
+                        ) : null}
+                        <span className="sub" title={l.postId ? `post ${l.postId}` : undefined}><span aria-hidden="true">📣</span> {l.adTitle}</span>
+                        {l.campaign ? (
+                          <span className={`sub nl-camp ${l.campaign === AD_AMBIGUOUS ? 'muted' : ''}`} title={l.adset ? `ชุดโฆษณา: ${l.adset}` : undefined}>
+                            แคมเปญ: {l.campaign}
+                          </span>
+                        ) : null}
+                        {l.firstAdTitle && l.firstAdTitle !== l.adTitle ? (
+                          <span className="sub nl-first" title={l.firstCampaign ? `แคมเปญ: ${l.firstCampaign}` : undefined}>แอดแรก: {l.firstAdTitle}</span>
+                        ) : null}
+                      </div>
+                    ) : <span className="sub">—</span>}
+                  </td>
                   <td className="c-msg"><div className="nl-msg">{l.lastText || '—'}</div><div className="sub num">{fmtDT(l.lastAt)}</div></td>
                   <td className="c-tag">{l.ownerTag ? <span className="tag">{l.ownerTag}</span> : <span className="sub">ไม่มี tag</span>}</td>
                   <td className="c-act">
@@ -282,7 +312,7 @@ export function NewLeadsPanel({ shared }: { shared: NewLeadsShared }) {
         <button className="btn sm" data-nl="next" disabled={!canNext(page, rows.length, total)} onClick={() => setPage((p) => p + 1)}>ถัดไป →</button>
       </div>
       {sheet ? (
-        <FilterSheet onClose={closeSheet} onClear={() => { setPick(''); setStage(''); setPage(0); }} canClear={sheetCount > 0}
+        <FilterSheet onClose={closeSheet} onClear={() => { setPick(''); setStage(''); setCategory(''); setPage(0); }} canClear={sheetCount > 0}
           doneText={busy || total == null ? 'ดูผลลัพธ์' : `ดูลูกค้า ${total.toLocaleString('th-TH')} คน`}>
           {filterFields}
         </FilterSheet>
