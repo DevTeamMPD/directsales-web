@@ -66,8 +66,8 @@ async function openLegacyShell(page: Page) {
   await page.goto(LEGACY);
   await page.locator('#l-demo').click();
   await expect(page.locator('#login')).toBeHidden();
-  // ส่วนที่เว็บใหม่ตั้งใจต่างจาก prototype: กลุ่มเมนู "ฐานลูกค้าเก่า" (+ กลุ่ม RFM, ส่งข้อความ) และกล่อง me แบบล็อกอินแล้ว
-  await page.evaluate(({ person, list, send, rfm }) => {
+  // ส่วนที่เว็บใหม่ตั้งใจต่างจาก prototype: กลุ่มเมนู "ฐานลูกค้าเก่า" (+ กลุ่ม RFM, ส่งข้อความ), เมนู Template ข้อความ และกล่อง me แบบล็อกอินแล้ว
+  await page.evaluate(({ person, list, send, rfm, chat }) => {
     const campaigns = Array.from(document.querySelectorAll('.nav-group')).find((g) => g.textContent === 'แคมเปญ');
     campaigns?.insertAdjacentHTML(
       'beforebegin',
@@ -77,6 +77,10 @@ async function openLegacyShell(page: Page) {
         `<a class="nav-item" href="#rfm" data-route="rfm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${rfm}"></path></svg><span>กลุ่ม RFM</span></a>` +
         `<a class="nav-item" href="#outreach" data-route="outreach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${send}"></path></svg><span>ส่งข้อความ</span></a>`,
     );
+    document.querySelector('.nav-item[data-route="setup"]')?.insertAdjacentHTML(
+      'afterend',
+      `<a class="nav-item" href="#templates" data-route="templates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${chat}"></path></svg><span>Template ข้อความ</span></a>`,
+    );
     const label = document.querySelector('#me-label');
     if (label) label.textContent = 'เข้าสู่ระบบแล้ว';
     const select = document.querySelector<HTMLSelectElement>('#me-select');
@@ -84,7 +88,7 @@ async function openLegacyShell(page: Page) {
       select.innerHTML = '<option>Dev MPD</option>';
       select.disabled = true;
     }
-  }, { person: PATHS.person, list: PATHS.list, send: PATHS.send, rfm: PATHS.rfm });
+  }, { person: PATHS.person, list: PATHS.list, send: PATHS.send, rfm: PATHS.rfm, chat: PATHS.chat });
   await settle(page);
 }
 
@@ -608,20 +612,20 @@ async function dashboardText(page: Page) {
   });
 }
 
-async function setupText(page: Page) {
-  return page.evaluate(() => {
+/** การ์ดแคมเปญของหน้าตั้งค่า (prototype = การ์ดที่ 2 ใน .settings, เว็บใหม่ = แท็บแคมเปญ) — รายชื่อทีมไม่เทียบแล้ว (แถวมีชิป tag) */
+async function setupCampaignText(page: Page, panel: string) {
+  return page.evaluate((sel) => {
     const t = (el: Element | null) => ((el instanceof HTMLElement ? el.innerText : el?.textContent) ?? '').replace(/\s+/g, ' ').trim();
-    const panels = Array.from(document.querySelectorAll('.settings > .panel'));
+    const p = document.querySelector(sel);
     return {
-      heads: panels.slice(0, 2).map((p) => t(p.querySelector('.panel-h'))),
-      team: Array.from(panels[0]?.querySelectorAll('.list-row') ?? []).map(t),
-      campaigns: Array.from(panels[1]?.querySelectorAll('.list-row') ?? []).map((r) => {
+      head: t(p?.querySelector('.panel-h') ?? null),
+      campaigns: Array.from(p?.querySelectorAll('.list-row') ?? []).map((r) => {
         const s = r.querySelector('select') as HTMLSelectElement | null;
         return `${t(r.querySelector('div'))}|${t(r.querySelector('.tag'))}|${s?.value}|${Array.from(s?.options ?? []).map((o) => o.text).join(',')}`;
       }),
-      help: t(panels[1]?.querySelector('.help') ?? null),
+      help: t(p?.querySelector('.help') ?? null),
     };
-  });
+  }, panel);
 }
 
 for (const s of SIZES) {
@@ -654,18 +658,35 @@ for (const s of SIZES) {
       await expect.soft(page.locator('#view')).toHaveScreenshot(`dashboard-host-${s.tag}.png`, shotC2(`dashboard-host-${s.tag}`));
     });
 
-    test('setup matches the prototype for the team list and the campaign panel', async ({ page }) => {
+    test('setup: the campaign tab matches the prototype; team tab and tabs', async ({ page }) => {
       await openLegacyRoute(page, '#setup', '.settings');
-      const legacy = await setupText(page);
-      expect(legacy.team).toHaveLength(4);
-      await openAppRoute(page, '/setup', '.settings');
-      expect(await setupText(page)).toEqual(legacy);
-      await expect.soft(page.locator('.settings > .panel:nth-child(2)')).toHaveScreenshot(`setup-campaigns-${s.tag}.png`, shotC2(`setup-campaigns-${s.tag}`));
-      await expect(page.locator('.settings > .panel .panel-h h2')).toHaveText(['ทีมเซลล์', 'แคมเปญ', 'ผูก tag JST กับเซลล์', 'Template ข้อความ', 'Worker ส่งข้อความ']);
+      const legacy = await setupCampaignText(page, '.settings > .panel:nth-child(2)');
+      expect(legacy.head).toBe('แคมเปญ');
+      expect(legacy.campaigns.length).toBeGreaterThan(0);
+      await openAppRoute(page, '/setup?tab=campaigns', '#setup-panel > .panel');
+      expect(await setupCampaignText(page, '#setup-panel > .panel')).toEqual(legacy);
+      await expect.soft(page.locator('#setup-panel > .panel')).toHaveScreenshot(`setup-campaigns-${s.tag}.png`, shotC2(`setup-campaigns-${s.tag}`));
+
+      await openAppRoute(page, '/setup', '#team-panel');
+      await expect(page.locator('#setup-tabs [role=tab]')).toHaveCount(3);
+      await expect(page.locator('#setup-tab-team')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#setup-panel .panel-h h2')).toHaveText(['ทีมเซลล์ + tag JST']);
+      await expect(page.locator('#team-panel [data-rep]')).toHaveCount(4);
+      await expect(page.locator('#team-panel [data-rep] [data-tags]').first()).toHaveText('ไม่มี tag');
       await expect(page.locator('#rep-email')).toHaveAttribute('type', 'email');
       await expect(page.locator('#reset')).toHaveCount(0);
+      await expect(page.locator('#setup-moved a')).toHaveAttribute('href', '/templates');
+      await page.locator('#team-panel [data-tag-edit]').first().click();
+      await expect(page.locator('#tag-edit .empty')).toHaveText('ไม่พบ tag Admin_* ใน JST');
+      await expect(page.locator('#team-panel [data-tag-edit]')).toHaveCount(3);
+      await page.locator('#tag-cancel').click();
+      await expect(page.locator('#tag-edit')).toHaveCount(0);
       await unclipView(page);
-      await expect.soft(page.locator('.settings')).toHaveScreenshot(['app', `setup-${s.tag}.png`], SELF);
+      await expect.soft(page.locator('.setup')).toHaveScreenshot(['app', `setup-${s.tag}.png`], SELF);
+
+      await page.locator('#setup-tab-worker').click();
+      await expect(page).toHaveURL(/\/setup\?tab=worker$/);
+      await expect(page.locator('#wk-stats')).toBeVisible();
     });
   });
 }

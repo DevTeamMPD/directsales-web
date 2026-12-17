@@ -192,42 +192,121 @@ for (const s of SIZES) {
       await expect(page.locator('#toast')).toHaveText(FIXTURE_NO_WRITE);
     });
 
-    test('setup shows the Template and Worker cards', async ({ page }) => {
-      await page.goto(`${APP}/setup`);
-      await expect(page.locator('#tpl-panel')).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('#tpl-panel h2')).toHaveText('Template ข้อความ');
-      await expect(page.locator('#tpl-panel [data-tpl]')).toHaveCount(2);
-      await expect(page.locator('#tpl-panel [data-tpl] .badge')).toHaveText(['เปิดใช้', 'ปิดใช้']);
-      await page.locator('#tpl-brand').selectOption('hosttail');
-      await expect(page.locator('#tpl-panel [data-tpl]')).toHaveCount(1);
+    test('templates page: list, filters, editor, preview and validation', async ({ page }) => {
+      await page.goto(`${APP}/templates`);
+      const cards = page.locator('#tpl-list [data-tpl]');
+      await expect(cards).toHaveCount(4, { timeout: 60_000 });
+      await expect(page.locator('[data-tpl-scope]')).toHaveText(['ทั้งหมด 4', 'Bebeplay 3', 'Hosttail 1']);
+      await expect(page.locator('[data-tpl=tpl-bebe-1]')).toContainText('ใช้ส่งแล้ว 2 ชุด');
+      await expect(page.locator('[data-tpl=tpl-bebe-3]')).toContainText('ยังไม่เคยใช้ส่ง');
+      await expect(page.locator('[data-tpl=tpl-bebe-3] [data-aud]')).toHaveText(['ลูกค้าใหม่']);
+      await settle(page);
+      await unclip(page);
+      await expect.soft(page.locator('#view')).toHaveScreenshot(['app', `templates-${s.tag}.png`], OWN);
+
+      // ตัวกรอง
+      await page.locator('[data-tpl-scope=hosttail]').click();
+      await expect(cards).toHaveCount(1);
+      await page.locator('[data-tpl-scope=all]').click();
+      await page.locator('[data-aud-filter=new_lead]').click();
+      await expect(cards).toHaveCount(2);
+      await page.locator('[data-aud-filter=all]').click();
+      await page.locator('#tpl-status').selectOption('inactive');
+      await expect(cards).toHaveCount(1);
+      await page.locator('#tpl-status').selectOption('all');
+      await page.locator('#tpl-q').fill('ทาสแมว');
+      await expect(cards).toHaveCount(1);
+      await page.locator('#tpl-q').fill('ไม่มีคำนี้');
+      await expect(page.locator('#tpl-list .empty')).toHaveText('ไม่มี template ที่ตรงกับตัวกรอง');
+      await page.locator('#tpl-q').fill('');
+
+      // แก้ template: ถูกใช้ที่ไหน, แทรกตัวแปรที่ cursor, ตัวอย่างลูกค้าเก่า/ใหม่, ตัวแปรที่ไม่รู้จัก
+      await page.locator('[data-tpl=tpl-bebe-1]').click();
+      await expect(page.locator('#tpl-form')).toBeVisible();
+      await expect(page.locator('#tpl-form h2')).toHaveText('แก้ไข template');
+      await expect(page.locator('#tpl-name')).toHaveValue('ทักลูกค้าเก่า 6 เดือน');
+      await expect(page.locator('#tpl-usage')).toContainText('ส่งเป็นชุดแล้ว 2 ชุด');
+      await expect(page.locator('#tpl-usage')).toContainText('ยังไม่ได้เป็นค่าเริ่มต้นของกลุ่ม RFM ใด');
+      await page.locator('#tpl-body').fill('สวัสดี  ครับ');
+      await page.locator('#tpl-body').evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(7, 7));
+      await page.locator('[data-tpl-var="{ชื่อ}"]').click();
+      await expect(page.locator('#tpl-body')).toHaveValue('สวัสดี {ชื่อ} ครับ');
+      await page.locator('#tpl-body').fill('ชอบ {สินค้าล่าสุด} จาก {โฆษณา}');
+      await expect(page.locator('#tpl-preview .tpl-bubble')).toContainText('เตียงนอนเด็กรุ่นคลาสสิก');
+      await expect(page.locator('#tpl-preview .tpl-bubble')).not.toContainText('VDO');
+      await page.locator('[data-tpl-view=new_lead]').click();
+      await expect(page.locator('#tpl-preview .tpl-bubble')).toContainText('VDO น้องอคิณ');
+      await expect(page.locator('#tpl-preview .tpl-bubble')).not.toContainText('เตียง');
       await page.locator('#tpl-body').fill('สวัสดี {ชื่อ} จาก {ร้าน} {ส่วนลด}');
-      await expect(page.locator('#tpl-preview')).toContainText('สวัสดี คุณสมใจ จาก Bebeplayofficial {ส่วนลด}');
       await expect(page.locator('#tpl-preview')).toContainText('ไม่รู้จักตัวแปร {ส่วนลด}');
+      if (s.tag === 'mobile') {
+        await expect.soft(page.locator('#tpl-form')).toHaveScreenshot(['app', 'templates-sheet-mobile.png'], OWN);
+      }
+
+      if (s.tag === 'desktop') {
+        // แก้ค้างแล้วกดการ์ดอื่น → เตือน (มือถือแผงแก้ไขเป็น sheet ทับรายการ กดการ์ดอื่นไม่ได้)
+        await page.locator('[data-tpl=tpl-host-1]').click();
+        await expect(page.locator('#tpl-dirty')).toBeVisible();
+        await page.locator('#tpl-keep').click();
+        await expect(page.locator('#tpl-dirty')).toHaveCount(0);
+        await expect(page.locator('#tpl-name')).toHaveValue('ทักลูกค้าเก่า 6 เดือน');
+        await page.locator('[data-tpl=tpl-host-1]').click();
+        await page.locator('#tpl-discard').click();
+        await expect(page.locator('#tpl-name')).toHaveValue('ทาสแมวกลับมาซื้อ');
+        await expect(page.locator('[data-tpl=tpl-host-1]')).toHaveAttribute('aria-pressed', 'true');
+      } else {
+        await page.locator('#tpl-cancel').click();
+        await expect(page.locator('#tpl-form')).toBeHidden();
+      }
+
+      // สร้างใหม่: ตรวจชื่อ / กลุ่ม แล้วบันทึก (fixture ไม่เขียน)
+      await page.locator('#tpl-new').click();
+      await expect(page.locator('#tpl-form h2')).toHaveText('สร้าง template ใหม่');
+      await expect(page.locator('#tpl-usage')).toHaveCount(0);
+      await page.locator('#tpl-body').fill('ทดสอบ');
       await page.locator('#tpl-save').click();
-      await expect(page.locator('#tpl-panel .login-err')).toHaveText('ใส่ชื่อ template');
+      await expect(page.locator('#tpl-form .login-err')).toHaveText('ใส่ชื่อ template');
       await page.locator('#tpl-name').fill('ทดสอบ');
+      await page.locator('[data-tpl-aud=customer]').uncheck();
+      await page.locator('[data-tpl-aud=new_lead]').uncheck();
+      await page.locator('#tpl-save').click();
+      await expect(page.locator('#tpl-form .login-err')).toHaveText('เลือกอย่างน้อย 1 กลุ่ม');
+      await page.locator('[data-tpl-aud=new_lead]').check();
       await page.locator('#tpl-save').click();
       await expect(page.locator('#toast')).toHaveText(FIXTURE_NO_WRITE);
+    });
 
-      await expect(page.locator('#wk-panel h2')).toHaveText('Worker ส่งข้อความ');
+    test('setup worker tab: banner, stats, worker cards and settings', async ({ page }) => {
+      await page.goto(`${APP}/setup?tab=worker`);
+      await expect(page.locator('#wk-stats')).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator('#setup-tab-worker')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#wk-banner')).toContainText('โหมดทดสอบเปิดอยู่ · ข้อความทุกอันส่งไปห้องทดสอบ Dev MPD');
+      await expect(page.locator('#wk-stats .wk-stat b')).toHaveText(['1', '1', '2', '14 / ไม่จำกัด']);
+      await expect(page.locator('#wk-panel .panel-h h2')).toHaveText(['เครื่องที่ส่งข้อความ', 'ตั้งค่าการส่ง']);
       await expect(page.locator('[data-worker=office-pc-1]')).toContainText('ออนไลน์');
       await expect(page.locator('[data-worker=office-pc-1] .badge')).toHaveText('กำลังทำงาน');
       await expect(page.locator('[data-worker=vercel] [data-role]')).toHaveText('ตัวหลัก');
       await expect(page.locator('[data-worker=office-pc-1] [data-role]')).toHaveText('ตัวสำรอง');
       await expect(page.locator('[data-worker=vercel] [data-act=primary]')).toHaveCount(0);
+      await settle(page);
+      await unclip(page);
+      await expect.soft(page.locator('#view')).toHaveScreenshot(['app', `setup-worker-${s.tag}.png`], OWN);
       await page.locator('[data-worker=office-pc-1] [data-act=primary]').click();
       await expect(page.locator('[data-worker=office-pc-1] [data-act=primary]')).toHaveText('ยืนยัน: ให้ office-pc-1 ส่งข้อความแทนตัวอื่น');
       await page.locator('[data-worker=office-pc-1] [data-act=primary]').click();
       await expect(page.locator('#toast')).toHaveText(FIXTURE_NO_WRITE);
       await expect(page.locator('#wk-interval')).toHaveValue('60');
       await expect(page.locator('#wk-test')).toBeChecked();
+      await expect(page.locator('#wk-dirty')).toHaveCount(0);
       await expect(page.locator('#wk-rooms [data-room]')).toHaveText(['Dev MPD · LINE · bebeplayspace (900001) ✕']);
       await page.locator('#wk-room-q').fill('Dev');
       await page.locator('#wk-room-search button').click();
       await expect(page.locator('[data-room-result]')).toHaveCount(2);
       await page.locator('[data-room-result="900002"] button').click();
       await expect(page.locator('#wk-rooms [data-room]')).toHaveCount(2);
+      await expect(page.locator('#wk-dirty')).toHaveText('ยังไม่ได้บันทึก 1 รายการ');
       await page.locator('#wk-interval').fill('3');
+      await expect(page.locator('#wk-dirty')).toHaveText('ยังไม่ได้บันทึก 2 รายการ');
       await page.locator('#wk-save').click();
       await expect(page.locator('#wk-panel .login-err')).toContainText('5–3600');
       await page.locator('#wk-interval').fill('90');
