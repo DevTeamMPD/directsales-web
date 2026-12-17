@@ -358,6 +358,13 @@ th.r, td.r { text-align: right; }
 .team-tags { display: flex; gap: 4px; flex-wrap: wrap; }
 .team-tag-edit { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
 
+/* ---------- /setup แบบแท็บ ---------- */
+.setup { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
+.setup-moved { padding: 10px 14px; border-radius: var(--radius); background: var(--info-soft); color: var(--info); font-size: 13px; }
+.setup-moved a { color: inherit; font-weight: 600; margin-left: 6px; }
+.setup-tabs { align-self: flex-start; }
+.settings.setup-panel { grid-template-columns: minmax(0, 1fr); }
+
 /* ---------- modal ---------- */
 .modal-root {
   position: fixed; inset: 0; z-index: 50; background: var(--scrim);
@@ -754,6 +761,7 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .tpl-aud label, .tpl-vars .chip { min-height: var(--tap); }
   .wk-stats, .wk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wk-workers { grid-template-columns: 1fr; }
+  .setup-tabs { align-self: stretch; }
   .modal, .modal.sm {
     width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
