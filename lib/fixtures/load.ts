@@ -2,6 +2,7 @@ import type { LoadedPayload } from '@/lib/state/reducer';
 import { DEFAULT_RFM_CONFIG } from '@/lib/domain/rfm';
 import { withBaseExtras } from './base';
 import { FIXTURE_DATA } from './data';
+import { fixtureAdPosts } from './adPosts';
 import { fixtureNewLeadLogs, fixtureNewLeads } from './newLeads';
 import { FIXTURE_OUTREACH } from './outreach';
 
@@ -20,6 +21,8 @@ export function fixturePayload(search = ''): LoadedPayload {
     const l = d.leads.find((x) => x.id === id);
     if (l) Object.assign(l, { owner: me.id, claimedBy: me.id, claimedAt: `${d.today}T10:00` });
   }
+  const newLeads = fixtureNewLeads(d.today, d.reps, me.id);
+  const ads = fixtureAdPosts(newLeads);
   return {
     email: 'dev@fixtures.test',
     meId: me.id,
@@ -32,7 +35,9 @@ export function fixturePayload(search = ''): LoadedPayload {
     today: d.today,
     rfmConfig: [...DEFAULT_RFM_CONFIG],
     outreachDemo: structuredClone(FIXTURE_OUTREACH),
-    newLeadsDemo: fixtureNewLeads(d.today, d.reps, me.id),
+    newLeadsDemo: newLeads,
+    adPostsDemo: ads.posts,
+    productSegmentsDemo: ads.segments,
     newLeadLogsDemo: fixtureNewLeadLogs(d.today, d.reps, me.id),
   };
 }

@@ -57,3 +57,23 @@ export function withMemberTags(memberTags: ReadonlyArray<MemberTagsRow>, userId:
     ? memberTags.map((m) => (m.user_id === userId ? { ...m, jst_tags: tags } : m))
     : [...memberTags, { user_id: userId, jst_tags: tags }];
 }
+
+/* ---------- แท็บของ /setup (spec 2026-12-14 ข้อ 6) ---------- */
+export type SetupTab = 'team' | 'campaigns' | 'worker';
+export const SETUP_TABS: ReadonlyArray<{ key: SetupTab; long: string; short: string }> = [
+  { key: 'team', long: 'ทีมเซลล์ + tag JST', short: 'ทีม' },
+  { key: 'campaigns', long: 'แคมเปญ', short: 'แคมเปญ' },
+  { key: 'worker', long: 'Worker ส่งข้อความ', short: 'Worker' },
+];
+export function setupTabFromSearch(search: string): SetupTab {
+  const t = new URLSearchParams(search).get('tab');
+  return t === 'campaigns' || t === 'worker' ? t : 'team';
+}
+/** query ของแท็บ: แก้เฉพาะ tab (ทีม = ลบ tab) */
+export function setupTabSearch(tab: SetupTab, search: string): string {
+  const q = new URLSearchParams(search);
+  if (tab === 'team') q.delete('tab');
+  else q.set('tab', tab);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}

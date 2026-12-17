@@ -1,4 +1,4 @@
-import { PAGE, type Brand, type ClaimMode, type Role } from '@/lib/constants';
+import { AD_POSTS_PAGE, PAGE, type Brand, type ClaimMode, type Role } from '@/lib/constants';
 import { normalizeSearchPhone } from '@/lib/phone';
 import { db } from '@/lib/supabase/client';
 import { RpcError } from './errors';
@@ -6,8 +6,8 @@ import { rowsTotal } from './map';
 import type {
   ProductRow,
   BaseFilterJson, BatchDetail, BatchRow, CampaignRow, ChannelRowJson, ChatSessionJson, ContactType, EnqueueResult, JstTagRow, LeadJson, LeadStatus, MeRow,
-  MemberJson, MemberTagsRow, NewCampaign, NewLeadCountsJson, NewLeadRowJson, NewLeadFollowJson, NewLeadLogJson, NewLeadPreviewRow, NewLeadSendResult, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateInput, WorkerRoom,
-  WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson,
+  MemberJson, MemberTagsRow, NewCampaign, NewLeadCountsJson, NewLeadRowJson, NewLeadFollowJson, NewLeadLogJson, NewLeadPreviewRow, NewLeadSendResult, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateAudience, TemplateInput, TemplateUsage, WorkerRoom,
+  WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson, AdPostJson, ProductSegmentJson,
 } from './types';
 
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null; status?: number };
@@ -112,9 +112,14 @@ export async function setCampaignClaimMode(id: string, mode: ClaimMode): Promise
 }
 
 /* ---------- ส่งข้อความผ่าน JST worker (outreach contract ข้อ 2) ---------- */
-export const getTemplates = (brand: Brand | null) => call<Template[]>('dsales_templates_list', { p_brand: brand || null });
+/** audience = กรอง template ที่ใช้กับกลุ่มนั้น (ไม่ส่ง = ทุกกลุ่ม) */
+export const getTemplates = (brand: Brand | null, audience?: TemplateAudience) =>
+  call<Template[]>('dsales_templates_list', { p_brand: brand || null, ...(audience ? { p_audience: audience } : {}) });
 export const saveTemplate = (t: TemplateInput) =>
-  call<Template>('dsales_template_save', { p_id: t.id, p_brand: t.brand, p_name: t.name.trim(), p_body: t.body, p_active: t.active });
+  call<Template>('dsales_template_save', {
+    p_id: t.id, p_brand: t.brand, p_name: t.name.trim(), p_body: t.body, p_active: t.active, p_audience: t.audience,
+  });
+export const getTemplateUsage = () => call<TemplateUsage[]>('dsales_template_usage', {});
 /** forUser = หัวหน้าส่งในนามเซลล์คนนั้น (กติกาเหมือนเซลล์ส่งเอง, จองลูกค้าในถังให้เซลล์) */
 export const previewOutreach = (phones: string[], templateId: string, forUser?: string | null) =>
   call<PreviewRow[]>('dsales_outreach_preview', { p_phones: phones, p_template: templateId, ...(forUser ? { p_for: forUser } : {}) });
@@ -135,10 +140,13 @@ export const resetWorkerState = (workerId: string) => call<WorkerStatus>('dsales
 /* ---------- ลูกค้าใหม่ ---------- */
 /** owner: 'me' | 'all' | 'none' | uuid ของเซลล์ (หัวหน้า) — ดู ownerParam ใน lib/domain/newLeads.ts */
 /** stage: '' | 'hot' | 'warm' | 'cold' | 'none' · follow: '' | 'todo' | 'today' | 'closed' — ส่งตามชื่อ ('' = null) */
-export const getNewLeads = (o: { owner: string; brand: string | null; window: string; stage: string; follow: string; search: string; offset: number }) =>
+/** category: '' = ทุกหมวด (ไม่ส่ง p_category) · ชื่อหมวด · 'none' = ยังไม่ระบุ/ไม่ได้มาจากโฆษณา */
+export const getNewLeads = (o: {
+  owner: string; brand: string | null; window: string; stage: string; follow: string; category?: string; search: string; offset: number;
+}) =>
   call<NewLeadRowJson[]>('dsales_new_leads_list', {
     p_owner: o.owner, p_brand: o.brand || null, p_window: o.window || null, p_search: o.search.trim() || null, p_limit: PAGE, p_offset: o.offset,
-    p_stage: o.stage || null, p_follow: o.follow || null,
+    p_stage: o.stage || null, p_follow: o.follow || null, ...(o.category ? { p_category: o.category } : {}),
   });
 export async function getNewLeadCounts(owner: string, brand: string | null): Promise<NewLeadCountsJson | null> {
   const rows = await call<NewLeadCountsJson[]>('dsales_new_leads_counts', { p_owner: owner, p_brand: brand || null });
@@ -167,3 +175,22 @@ export const previewNewLeadSend = (msIds: string[], templateId: string | null, t
   call<NewLeadPreviewRow[]>('dsales_new_lead_send_preview', newLeadSendArgs(msIds, templateId, text, forUser));
 export const sendNewLeads = (msIds: string[], templateId: string | null, text: string, forUser?: string | null) =>
   call<NewLeadSendResult>('dsales_new_lead_send', newLeadSendArgs(msIds, templateId, text, forUser));
+
+/* ---------- โพสต์โฆษณา + Product Segment (หัวหน้าแก้ได้, สมาชิกอ่านได้) ---------- */
+/** status: '' | 'unset' | 'set' · category: ชื่อหมวด ('' = ทุกหมวด) — ค่าว่างไม่ส่ง */
+export const getAdPosts = (o: { status: string; category: string; q: string; offset: number }) =>
+  call<AdPostJson[]>('dsales_ad_posts_list', {
+    p_filters: {
+      ...(o.status ? { status: o.status } : {}), ...(o.category ? { category: o.category } : {}), ...(o.q.trim() ? { q: o.q.trim() } : {}),
+      limit: AD_POSTS_PAGE, offset: o.offset,
+    },
+  });
+/** segmentId null = ล้าง */
+export const setAdPost = (postId: string, segmentId: string | null) =>
+  call<{ post_id: string; segment_id: number | null }>('dsales_ad_post_set', { p_post_id: postId, p_segment_id: segmentId == null ? null : Number(segmentId) });
+export const getProductSegments = () => call<ProductSegmentJson[]>('dsales_product_segments_list');
+/** id null = เพิ่มใหม่ · model '' = ทั้งหมวด · คืน id */
+export const saveProductSegment = (x: { id: string | null; category: string; model: string; active: boolean }) =>
+  call<number>('dsales_product_segment_save', {
+    p_id: x.id == null ? null : Number(x.id), p_category: x.category.trim(), p_model: x.model.trim() || null, p_active: x.active,
+  });

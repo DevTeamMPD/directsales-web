@@ -26,6 +26,7 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   batch_too_large: 'เลือกลูกค้าเกินจำนวนสูงสุดต่อชุด',
   too_many_phones: 'ส่งเบอร์เกินจำนวนสูงสุดต่อครั้ง',
   invalid_template: 'template ไม่ถูกต้อง ต้องมีชื่อและข้อความ',
+  invalid_audience: 'กลุ่มลูกค้าของ template ไม่ถูกต้อง',
   invalid_setting: 'ค่าตั้งค่าไม่ถูกต้อง (ระยะห่าง 5–3600 วินาที, เพดาน LINE ตั้งแต่ 0)',
   not_worker: 'บัญชีนี้ไม่ใช่บัญชีของ worker',
   unknown_worker: 'ไม่พบ worker นี้ (ต้องเคยส่งสัญญาณเข้ามาก่อน)',
@@ -53,6 +54,10 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   note_required: 'ใส่เหตุผลในหมายเหตุก่อนบันทึก',
   invalid_amount: 'ยอดที่ปิดได้ต้องเป็นตัวเลขไม่ติดลบ',
   message_required: 'พิมพ์ข้อความหรือเลือก template ก่อนส่ง',
+  // โพสต์โฆษณา + Product Segment (dsales_ad_posts_list / _set / dsales_product_segment_save)
+  invalid_filter: 'ตัวกรองไม่ถูกต้อง',
+  invalid_segment: 'หมวด › รุ่นไม่ถูกต้อง หรือถูกปิดใช้งานแล้ว',
+  duplicate_segment: 'มีหมวด › รุ่นนี้อยู่แล้ว',
 };
 
 /** fetch ล้ม / offline: Chrome "Failed to fetch", Firefox "NetworkError when attempting…", Safari "Load failed", Node "fetch failed" */

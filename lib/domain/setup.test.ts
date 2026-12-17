@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Rep } from '@/lib/api/types';
 import { fixturePayload } from '@/lib/fixtures/load';
-import { activeToggle, ownedCount, roleLabel, tagChoices, tagsChanged, tagsOf, toggleTag, upsertRep, withMemberTags } from './setup';
+import {
+  activeToggle, ownedCount, roleLabel, SETUP_TABS, setupTabFromSearch, setupTabSearch, tagChoices, tagsChanged, tagsOf, toggleTag, upsertRep, withMemberTags,
+} from './setup';
 
 const F = fixturePayload();
 const reps: Rep[] = [
@@ -47,5 +49,24 @@ describe('JST tag card (spec ข้อ 3)', () => {
     expect(tagsChanged(['Admin_New'], [])).toBe(true);
     expect(withMemberTags(memberTags, 'u2', ['Admin_New'])).toEqual([{ user_id: 'u2', jst_tags: ['Admin_New'] }, memberTags[1]]);
     expect(withMemberTags(memberTags, 'u1', ['Admin_X'])).toHaveLength(3);
+  });
+});
+
+describe('setup tabs', () => {
+  it('tab from the query (default team)', () => {
+    expect(setupTabFromSearch('')).toBe('team');
+    expect(setupTabFromSearch('?tab=worker')).toBe('worker');
+    expect(setupTabFromSearch('tab=campaigns&x=1')).toBe('campaigns');
+    expect(setupTabFromSearch('?tab=templates')).toBe('team');
+  });
+  it('query for a tab keeps other params; team removes tab', () => {
+    expect(setupTabSearch('worker', '')).toBe('?tab=worker');
+    expect(setupTabSearch('team', '?tab=worker&x=1')).toBe('?x=1');
+    expect(setupTabSearch('team', '?tab=worker')).toBe('');
+  });
+  it('labels: long on desktop, short on phones', () => {
+    expect(SETUP_TABS.map((t) => [t.key, t.long, t.short])).toEqual([
+      ['team', 'ทีมเซลล์ + tag JST', 'ทีม'], ['campaigns', 'แคมเปญ', 'แคมเปญ'], ['worker', 'Worker ส่งข้อความ', 'Worker'],
+    ]);
   });
 });

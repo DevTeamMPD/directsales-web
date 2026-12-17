@@ -18,7 +18,7 @@ const reps: Rep[] = [
   { id: 'r4', name: 'Dev MPD', initials: 'DE', role: 'admin' },
 ];
 const tpl = (o: Partial<Template> = {}): Template => ({
-  id: 't1', brand: 'bebeplay', name: 'ทักลูกค้าใหม่', body: 'สวัสดี {ชื่อ} {ร้าน} {โฆษณา}', active: true, updated_at: null, ...o,
+  id: 't1', brand: 'bebeplay', name: 'ทักลูกค้าใหม่', body: 'สวัสดี {ชื่อ} {ร้าน} {โฆษณา}', active: true, audience: ['customer', 'new_lead'], updated_at: null, ...o,
 });
 
 describe('log form (popup บันทึกของลูกค้าใหม่)', () => {

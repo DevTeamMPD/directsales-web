@@ -64,7 +64,7 @@ export function SendOutreachModal({ rows, defaultBrand, onSent }: { rows: SelRow
     if (!live) return;
     let alive = true;
     setErr('');
-    getTemplates(brand).then(
+    getTemplates(brand, 'customer').then(
       (list) => {
         if (alive) setLiveTemplates({ brand, list: list || [] });
       },
@@ -79,9 +79,10 @@ export function SendOutreachModal({ rows, defaultBrand, onSent }: { rows: SelRow
     };
   }, [live, brand, handleAuthError]);
 
+  // template ที่เปิดใช้ของแบรนด์ที่เลือก และใช้กับลูกค้าเก่า (audience — กรองฝั่งเว็บ)
   const templates = useMemo(() => {
-    if (!live) return activeTemplates(outreachDemo?.templates ?? [], brand);
-    return liveTemplates?.brand === brand ? activeTemplates(liveTemplates.list, brand) : null;
+    if (!live) return activeTemplates(outreachDemo?.templates ?? [], brand, 'customer');
+    return liveTemplates?.brand === brand ? activeTemplates(liveTemplates.list, brand, 'customer') : null;
   }, [live, outreachDemo, liveTemplates, brand]);
   const template = templates?.find((t) => t.id === templateId) ?? templates?.[0] ?? null;
 

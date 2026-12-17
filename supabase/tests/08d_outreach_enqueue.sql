@@ -20,9 +20,15 @@ begin
       and not exists (select 1 from dsales.dsales_excluded_customers(l.phone_normalized)) -- ลูกค้าเคส CS/B2B ถูกข้ามตั้งแต่ 20261125120000
     limit 20) t;
   assert cardinality(v_phones) >= 3, 'need pool phones with Bebeplay rooms';
-  v_pool := v_phones[1];
+  -- เบอร์หลักต้องส่งได้จริง: ห้อง FB/IG ที่เกินกรอบ 7 วันได้ window_closed (ขึ้นกับข้อมูลวันนั้น) จึงเลือกจาก preview
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_sales, 'role', 'authenticated')::text, true);
+  p := dsales.dsales_outreach_preview(v_phones, v_tpl);
+  reset role;
+  select x ->> 'phone' into v_pool from jsonb_array_elements(p) x where x ->> 'skip' is null limit 1;
+  assert v_pool is not null, 'need a pool phone with a sendable Bebeplay room';
   -- one phone owned by someone else -> taken
-  v_taken := v_phones[2];
+  v_taken := (select ph from unnest(v_phones) ph where ph <> v_pool limit 1);
   update dsales.dsales_customer_base set owner_id = v_admin where phone_normalized = v_taken;
   -- a phone without any chat link
   select b.phone_normalized into v_none from dsales.dsales_customer_base b

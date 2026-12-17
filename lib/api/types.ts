@@ -144,8 +144,12 @@ export type EnqueueSkipReason = OutreachSkip | 'no_call' | 'claim_failed';
 export type OutreachStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'cancelled';
 export type WorkerState = 'running' | 'paused' | 'needs_login' | 'stopped';
 
-export interface Template { id: string; brand: Brand; name: string; body: string; active: boolean; updated_at: string | null }
-export interface TemplateInput { id: string | null; brand: Brand; name: string; body: string; active: boolean }
+/** template ใช้กับ: customer = Direct Sale (ลูกค้าเก่า), new_lead = แท็บลูกค้าใหม่ (20261217100000) */
+export type TemplateAudience = 'customer' | 'new_lead';
+export interface Template { id: string; brand: Brand; name: string; body: string; active: boolean; audience: TemplateAudience[]; updated_at: string | null }
+export interface TemplateInput { id: string | null; brand: Brand; name: string; body: string; active: boolean; audience: TemplateAudience[] }
+/** แถวของ dsales_template_usage (หัวหน้า): จำนวนชุดส่งทุก kind + ใช้ล่าสุด · template ที่ไม่เคยใช้ไม่อยู่ในรายการ */
+export interface TemplateUsage { template_id: string; batches: number | string; last_used_at: string | null }
 export interface PreviewRow {
   phone: string; name: string | null; ms_id: number | null; page: string | null; provider: string | null; chat_name: string | null;
   message: string | null; skip: OutreachSkip | null;
@@ -185,7 +189,7 @@ export interface WorkerRoom { ms_id: number; customer: string | null; channel: s
 
 /** ข้อมูลตัวอย่างของหน้าส่งข้อความในโหมด fixture (ล็อกอินจริง = ไม่มี) */
 export interface OutreachDemo {
-  templates: Template[]; batches: BatchRow[]; details: Record<string, BatchDetail>; worker: WorkerStatus; rooms: WorkerRoom[];
+  templates: Template[]; usage: TemplateUsage[]; batches: BatchRow[]; details: Record<string, BatchDetail>; worker: WorkerStatus; rooms: WorkerRoom[];
 }
 
 /** แถวของ dsales_rfm_config_get (20261126150000) — เรียงตาม sort */
@@ -214,6 +218,24 @@ export interface NewLeadRowJson {
   win: NewLeadWindow; hours_left: number | string | null; silent_days: number;
   follow_status?: LeadStatus; callback_date?: string | null; interest?: string | null; last_contact_at?: string | null;
   last_rep_name?: string | null; queued?: boolean;
+  /** หมวด › รุ่น ของโพสต์ล่าสุด (dsales_ad_posts) · แคมเปญของแอดล่าสุด/แอดแรก (dsales_fb_ad_match) — optional: แถวเก่า/ตัวอย่างไม่มี */
+  segment_category?: string | null; segment_model?: string | null;
+  ad_match?: AdMatch | null; campaign_name?: string | null; adset_name?: string | null;
+  first_ad_title?: string | null; first_ad_at?: string | null; first_campaign_name?: string | null;
+  total_count: number | string;
+}
+
+/* ---------- โพสต์โฆษณา + Product Segment (20261215100000) ---------- */
+/** name = ชื่อแอดอยู่แคมเปญเดียว · spend = หลายแคมเปญแต่ใช้เงินวันนั้นแคมเปญเดียว · ambiguous = ระบุไม่ได้ · none = ไม่พบใน fb_ads */
+export type AdMatch = 'name' | 'spend' | 'ambiguous' | 'none';
+/** แถวของ dsales_product_segments_list · model null = ทั้งหมวด · posts = จำนวนโพสต์ที่ตั้งเป็นรายการนี้ */
+export interface ProductSegmentJson { id: number | string; category: string; model: string | null; sort_order: number; active: boolean; posts: number | string }
+/** แถวของ dsales_ad_posts_list · source null = ยังไม่ระบุ */
+export interface AdPostJson {
+  post_id: string; ad_title: string | null; first_seen: string | null; last_seen: string | null; rooms: number | string;
+  segment_id: number | string | null; category: string | null; model: string | null; source: 'ai' | 'manual' | null; ai_note: string | null;
+  updated_by_name: string | null; updated_at: string | null;
+  ad_match: AdMatch | null; fb_ad_id: string | null; adset_name: string | null; campaign_name: string | null;
   total_count: number | string;
 }
 /** todo = ยังไม่ติดต่อ · today = นัดวันนี้หรือเลยนัด (urgent / expired ไม่นับห้องไม่สนใจ/ติดต่อไม่ได้) */

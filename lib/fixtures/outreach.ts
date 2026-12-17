@@ -7,17 +7,25 @@ import type { OutreachDemo } from '@/lib/api/types';
 export const FIXTURE_OUTREACH: OutreachDemo = {
   templates: [
     {
-      id: 'tpl-bebe-1', brand: 'bebeplay', name: 'ทักลูกค้าเก่า 6 เดือน', active: true, updated_at: '2026-11-03T03:00:00Z',
+      id: 'tpl-bebe-1', brand: 'bebeplay', name: 'ทักลูกค้าเก่า 6 เดือน', active: true, audience: ['customer', 'new_lead'], updated_at: '2026-11-03T03:00:00Z',
       body: 'สวัสดีค่ะ {ชื่อ} 😊 แอดมิน {ร้าน} เองค่ะ\nเห็นว่าเคยสั่ง {สินค้าล่าสุด} ไว้ ตอนนี้มีโปรสำหรับลูกค้าเดิม ลด 10% สนใจดูรายละเอียดไหมคะ',
     },
     {
-      id: 'tpl-bebe-2', brand: 'bebeplay', name: 'โปรเตียงเด็ก (ปิดแล้ว)', active: false, updated_at: '2026-10-20T03:00:00Z',
+      id: 'tpl-bebe-2', brand: 'bebeplay', name: 'โปรเตียงเด็ก (ปิดแล้ว)', active: false, audience: ['customer'], updated_at: '2026-10-20T03:00:00Z',
       body: 'สวัสดีค่ะ {ชื่อ} โปรเตียงเด็กเดือนนี้ลดพิเศษค่ะ',
     },
     {
-      id: 'tpl-host-1', brand: 'hosttail', name: 'ทาสแมวกลับมาซื้อ', active: true, updated_at: '2026-11-02T03:00:00Z',
+      id: 'tpl-bebe-3', brand: 'bebeplay', name: 'ทักลูกค้าจากโฆษณา', active: true, audience: ['new_lead'], updated_at: '2026-11-02T05:00:00Z',
+      body: 'สวัสดีค่ะ {ชื่อ} ขอบคุณที่สนใจ {โฆษณา} นะคะ แอดมิน {ร้าน} ส่งรายละเอียดให้ได้เลยค่ะ',
+    },
+    {
+      id: 'tpl-host-1', brand: 'hosttail', name: 'ทาสแมวกลับมาซื้อ', active: true, audience: ['customer'], updated_at: '2026-11-02T03:00:00Z',
       body: 'สวัสดีครับ {ชื่อ} จาก {ร้าน} ครับ น้อง ๆ ใช้ {สินค้าล่าสุด} เป็นยังไงบ้างครับ ตอนนี้มีทรายแมวแถมถุงขยะครับ',
     },
+  ],
+  usage: [
+    { template_id: 'tpl-bebe-1', batches: 2, last_used_at: '2026-11-04T02:15:00Z' },
+    { template_id: 'tpl-host-1', batches: 1, last_used_at: '2026-11-03T07:40:00Z' },
   ],
   batches: [
     {

@@ -285,6 +285,8 @@ test('new-lead follow: send one room with a template', async ({ page }) => {
   await expect(page.locator('#nl-history')).toHaveCount(0);
   await expect(page.locator('#nl-send-brand')).toHaveValue('bebeplay');
   await expect(page.locator('#nl-send-template')).toHaveValue('');
+  // audience: template ลูกค้าเก่าอย่างเดียว (tpl-bebe-2 ปิดใช้, tpl-host-1 คนละแบรนด์) ไม่อยู่ · tpl-bebe-3 = ลูกค้าใหม่อย่างเดียว
+  await expect(page.locator('#nl-send-template option')).toHaveText(['พิมพ์ข้อความเอง', 'ทักลูกค้าเก่า 6 เดือน', 'ทักลูกค้าจากโฆษณา']);
   await page.locator('#nl-send-template').selectOption('tpl-bebe-1');
   await expect(page.locator('#nl-send-text')).toHaveValue(/^สวัสดีค่ะ \{ชื่อ\} 😊 แอดมิน \{ร้าน\} เองค่ะ/);
   await expect(page.locator('#nl-send-list [data-preview="990001"]')).toContainText('สวัสดีค่ะ คุณแพรวา 😊 แอดมิน Bebeplayofficial เองค่ะ');

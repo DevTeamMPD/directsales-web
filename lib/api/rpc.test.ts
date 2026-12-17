@@ -5,8 +5,8 @@ vi.mock('@/lib/supabase/client', () => ({ db: () => ({ rpc, from }) }));
 
 import {
   addMember, cancelOutreach, claimCustomer, enqueueOutreach, findWorkerRooms, getBaseCustomers, getMe, getNewLeadHistory, getNewLeads, getRoomsForPhones,
-  getOutreachBatch, getOutreachBatches, getRfmConfig, getRfmMap, getTemplates, getWorkerStatus, logContact, logNewLead, previewNewLeadSend, previewOutreach,
-  saveTemplate, sendNewLeads, setCampaignClaimMode, setWorkerSettings,
+  getOutreachBatch, getOutreachBatches, getRfmConfig, getRfmMap, getTemplateUsage, getTemplates, getWorkerStatus, logContact, logNewLead, previewNewLeadSend, previewOutreach,
+  saveTemplate, sendNewLeads, setCampaignClaimMode, setWorkerSettings, getAdPosts, setAdPost, getProductSegments, saveProductSegment,
 } from './rpc';
 
 beforeEach(() => {
@@ -94,13 +94,19 @@ describe('rpc wrappers', () => {
 
 describe('outreach rpc wrappers (outreach contract ข้อ 2)', () => {
   beforeEach(() => rpc.mockResolvedValue({ data: [], error: null }));
-  it('templates: list per brand (null = every brand) and save', async () => {
+  it('templates: list per brand / audience (null = every brand), save with audience, usage', async () => {
     await getTemplates('bebeplay');
     expect(rpc).toHaveBeenLastCalledWith('dsales_templates_list', { p_brand: 'bebeplay' });
     await getTemplates(null);
     expect(rpc).toHaveBeenLastCalledWith('dsales_templates_list', { p_brand: null });
-    await saveTemplate({ id: null, brand: 'hosttail', name: '  ทักลูกค้าเก่า ', body: 'สวัสดี {ชื่อ}', active: true });
-    expect(rpc).toHaveBeenLastCalledWith('dsales_template_save', { p_id: null, p_brand: 'hosttail', p_name: 'ทักลูกค้าเก่า', p_body: 'สวัสดี {ชื่อ}', p_active: true });
+    await getTemplates('hosttail', 'new_lead');
+    expect(rpc).toHaveBeenLastCalledWith('dsales_templates_list', { p_brand: 'hosttail', p_audience: 'new_lead' });
+    await saveTemplate({ id: null, brand: 'hosttail', name: '  ทักลูกค้าเก่า ', body: 'สวัสดี {ชื่อ}', active: true, audience: ['customer'] });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_template_save', {
+      p_id: null, p_brand: 'hosttail', p_name: 'ทักลูกค้าเก่า', p_body: 'สวัสดี {ชื่อ}', p_active: true, p_audience: ['customer'],
+    });
+    await getTemplateUsage();
+    expect(rpc).toHaveBeenLastCalledWith('dsales_template_usage', {});
   });
   it('preview / enqueue pass phones and the template id', async () => {
     await previewOutreach(['0811111111', '0822222222'], 'T1');
@@ -215,5 +221,33 @@ describe('new-lead follow-up RPCs (spec 2026-12-04-new-leads-follow-up ข้อ
     await expect(sendNewLeads(['1'], null, '')).rejects.toThrow('พิมพ์ข้อความหรือเลือก template ก่อนส่ง');
     rpc.mockResolvedValueOnce({ data: null, error: { message: 'invalid_follow' } });
     await expect(getNewLeads({ owner: 'me', brand: null, window: '', stage: '', follow: 'x', search: '', offset: 0 })).rejects.toThrow('ตัวกรองการติดตามไม่ถูกต้อง');
+  });
+});
+
+describe('ad posts + product segments (20261215100000)', () => {
+  beforeEach(() => rpc.mockResolvedValue({ data: [], error: null }));
+  it('getNewLeads sends p_category only when a category is picked', async () => {
+    await getNewLeads({ owner: 'me', brand: null, window: '', stage: '', follow: '', category: 'none', search: '', offset: 0 });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_new_leads_list', expect.objectContaining({ p_category: 'none' }));
+    await getNewLeads({ owner: 'me', brand: null, window: '', stage: '', follow: '', category: '', search: '', offset: 0 });
+    expect(rpc.mock.lastCall?.[1]).not.toHaveProperty('p_category');
+  });
+  it('lists posts with filters ("" = left out) and sets a segment by id', async () => {
+    await getAdPosts({ status: 'unset', category: '', q: ' VDO ', offset: 100 });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_ad_posts_list', { p_filters: { status: 'unset', q: 'VDO', limit: 50, offset: 100 } });
+    rpc.mockResolvedValueOnce({ data: { post_id: '1_2', segment_id: 5 }, error: null });
+    await setAdPost('1_2', '5');
+    expect(rpc).toHaveBeenLastCalledWith('dsales_ad_post_set', { p_post_id: '1_2', p_segment_id: 5 });
+    await setAdPost('1_2', null);
+    expect(rpc).toHaveBeenLastCalledWith('dsales_ad_post_set', { p_post_id: '1_2', p_segment_id: null });
+  });
+  it('segments list / save', async () => {
+    await getProductSegments();
+    expect(rpc).toHaveBeenLastCalledWith('dsales_product_segments_list', undefined);
+    rpc.mockResolvedValueOnce({ data: 9, error: null });
+    await expect(saveProductSegment({ id: null, category: ' Pet Bed ', model: '', active: true })).resolves.toBe(9);
+    expect(rpc).toHaveBeenLastCalledWith('dsales_product_segment_save', { p_id: null, p_category: 'Pet Bed', p_model: null, p_active: true });
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'duplicate_segment' } });
+    await expect(saveProductSegment({ id: '3', category: 'A', model: 'B', active: false })).rejects.toThrow('มีหมวด › รุ่นนี้อยู่แล้ว');
   });
 });

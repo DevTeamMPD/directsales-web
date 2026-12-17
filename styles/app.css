@@ -213,6 +213,21 @@ th.r, td.r { text-align: right; }
 .tag.nl-queued { color: var(--info); background: var(--info-soft); font-weight: 600; }
 .tag.nl-worker-tag { color: var(--violet); background: var(--violet-soft); font-weight: 600; }
 .nl-act { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+/* ad cell: product segment (หมวด › รุ่น) + ad title + campaign (last touch) + first ad when it differs */
+.nl-ad { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.nl-ad .sub { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag.seg-tag { color: var(--accent-strong); background: var(--accent-soft); font-weight: 600; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.nl-camp, .nl-first { font-size: 12px; }
+.nl-camp.muted { font-style: italic; }
+/* /ad-posts */
+.ad-posts .ad-title { font-weight: 600; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-posts .ad-camp { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-posts .ad-seg { display: flex; gap: 6px; align-items: center; }
+.ad-posts .ad-seg .select { min-width: 220px; }
+.tag.src-ai { color: var(--violet); background: var(--violet-soft); font-weight: 600; }
+.tag.src-manual { color: var(--ok); background: var(--ok-soft); font-weight: 600; }
+.seg-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.seg-list .chip.off { opacity: .55; text-decoration: line-through; }
 .nl-cards tbody tr[data-ms] { cursor: pointer; }
 .chip.follow-chip.lead { position: relative; margin-left: 9px; }
 .chip.follow-chip.lead::before {
@@ -288,6 +303,82 @@ th.r, td.r { text-align: right; }
 .inline-form { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .inline-form .input { flex: 1; min-width: 140px; }
 .help { color: var(--muted); font-size: 13px; margin: 0; }
+
+/* ---------- หน้า Template ข้อความ (/templates) ---------- */
+.tpl-page { display: flex; flex-direction: column; gap: 16px; }
+.tpl-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.tpl-head .seg .count { opacity: .7; font-size: 12px; margin-left: 2px; }
+.tpl-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+.tpl-filters { display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--divider); }
+.tpl-filters .search { flex: none; min-width: 0; }
+.tpl-filter-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.tpl-cards { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.tpl-card {
+  display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px; text-align: left; font: inherit; color: var(--fg);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer;
+}
+.tpl-card:hover { border-color: var(--border-strong); }
+.tpl-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tpl-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tpl-card-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tpl-card-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tpl-card-body { color: var(--fg-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-editor { position: sticky; top: 16px; }
+.tpl-editor .panel-h .sub { margin-left: auto; }
+.tpl-close { display: none; }
+.tpl-fields { display: flex; flex-direction: column; gap: 14px; }
+.field-lbl { font-size: 13px; color: var(--fg); font-weight: 600; }
+.tpl-aud { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; min-height: 36px; }
+.tpl-aud label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.tpl-body-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tpl-vars { display: flex; gap: 6px; flex-wrap: wrap; }
+.tpl-vars .chip .count { margin-left: 4px; }
+.tpl-bubble { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+.tpl-editor .bad { color: var(--bad); }
+.tpl-dirty { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tpl-usage { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--fill-2); }
+.tpl-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--divider); }
+.tpl-foot-btns { display: flex; gap: 8px; }
+.tpl-sheet-bg { display: none; }
+
+/* ---------- แท็บ Worker ส่งข้อความ (/setup?tab=worker) ---------- */
+.wk { display: flex; flex-direction: column; gap: 16px; }
+.wk-banner a { color: inherit; font-weight: 600; }
+.wk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.wk-stat {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
+.wk-stat b { font-size: 20px; }
+.wk-workers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.wk-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.wk-card.primary { border-color: var(--accent); }
+.wk-card-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk-card-h .badge { margin-left: auto; }
+.wk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--bad); }
+.wk-dot.on { background: var(--ok); }
+.wk-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.wk-facts dt { font-size: 12px; color: var(--muted); }
+.wk-facts dd { margin: 0; font-size: 13px; }
+.wk .bad { color: var(--bad); }
+.wk-err summary { cursor: pointer; color: var(--bad); font-size: 13px; }
+.wk-set { display: flex; flex-direction: column; gap: 14px; }
+.wk-test-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--radius); background: var(--fill-2); }
+.wk-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--divider); }
+
+/* ---------- แท็บทีมเซลล์ + tag JST ---------- */
+.team-row { border-bottom: 1px solid var(--divider); }
+.team-row .list-row { border-bottom: 0; flex-wrap: wrap; }
+.team-row.editing { background: var(--fill-2); margin: 0 -16px; padding: 0 16px; }
+.team-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.team-tag-edit { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
+
+/* ---------- /setup แบบแท็บ ---------- */
+.setup { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
+.setup-moved { padding: 10px 14px; border-radius: var(--radius); background: var(--info-soft); color: var(--info); font-size: 13px; }
+.setup-moved a { color: inherit; font-weight: 600; margin-left: 6px; }
+.setup-tabs { align-self: flex-start; }
+.settings.setup-panel { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- modal ---------- */
 .modal-root {
@@ -648,6 +739,19 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .nl-cards .nl-stage .sub { max-width: none; font-size: 13px; }
   .nl-cards td.c-ch, .nl-cards td.c-ad { font-size: 13px; }
   .nl-cards td.c-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nl-cards .nl-ad { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  .nl-cards .nl-ad .sub { max-width: 100%; }
+  /* /ad-posts card: title / rooms · last seen / segment select / campaign */
+  .ap-cards tbody tr { grid-template-columns: minmax(0, 1fr) max-content; }
+  .ap-cards td.c-name { grid-column: 1; grid-row: 1; min-width: 0; }
+  .ap-cards td.c-rooms { grid-column: 2; grid-row: 1; padding-left: 8px; text-align: right; }
+  .ap-cards td.c-seen { grid-column: 1 / -1; grid-row: 2; }
+  .ap-cards td.c-seg { grid-column: 1 / -1; grid-row: 3; }
+  .ap-cards td.c-camp { grid-column: 1 / -1; grid-row: 4; font-size: 13px; }
+  .ad-posts .ad-title, .ad-posts .ad-camp { max-width: 100%; }
+  .ad-posts .ad-seg .select { flex: 1; min-width: 0; min-height: var(--tap); }
+  .ad-posts .ad-seg .btn { min-height: var(--tap); }
+  .ad-posts .inline-form .input { flex: 1 1 100%; }
   .nl-cards td.c-msg .nl-msg { max-width: none; }
   .nl-cards td.c-act { grid-column: 1 / -1; padding-top: 4px; }
   .nl-cards .nl-act { justify-content: stretch; }
@@ -671,6 +775,21 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
 
   /* popups open as a bottom sheet */
   .modal-root { place-items: end center; padding: 0; }
+  /* /templates: แผงแก้ไขเป็น bottom sheet (เปิดเมื่อแตะการ์ด / สร้าง) */
+  .tpl-grid { grid-template-columns: 1fr; }
+  .tpl-head .seg, .tpl-head #tpl-new { width: 100%; }
+  .tpl-page:not(.editing) .tpl-editor { display: none; }
+  .tpl-page.editing .tpl-sheet-bg { display: block; position: fixed; inset: 0; z-index: 50; background: var(--scrim); }
+  .tpl-page.editing .tpl-editor {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 51; max-height: 92vh; max-height: 92dvh; overflow: auto;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .tpl-close { display: inline-grid; }
+  .tpl-editor .form-grid { grid-template-columns: 1fr; }
+  .tpl-aud label, .tpl-vars .chip { min-height: var(--tap); }
+  .wk-stats, .wk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wk-workers { grid-template-columns: 1fr; }
+  .setup-tabs { align-self: stretch; }
   .modal, .modal.sm {
     width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);

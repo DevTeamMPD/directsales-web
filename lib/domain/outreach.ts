@@ -1,5 +1,5 @@
 import type {
-  BatchItem, Brand, ChatRoom, DemoCustomer, EnqueueSkipReason, Lead, OutreachCounts, OutreachStatus, PreviewRow, Template, WorkerRoom, WorkerRow, WorkerState,
+  BatchItem, Brand, ChatRoom, DemoCustomer, EnqueueSkipReason, Lead, OutreachCounts, OutreachStatus, PreviewRow, Template, TemplateAudience, WorkerRoom, WorkerRow, WorkerState,
   WorkerStatus,
 } from '@/lib/api/types';
 import { BRAND, PLAT } from '@/lib/constants';
@@ -302,6 +302,30 @@ export function validateSettings(f: SettingsForm): string | null {
   return null;
 }
 
+/** ฟอร์มตั้งค่า worker (ระยะห่าง, เพดาน LINE, โหมดทดสอบ, ห้องทดสอบ — ลำดับห้องมีผล: ห้องแรก = ห้องที่ส่ง) */
+export interface WorkerForm extends SettingsForm { testMode: boolean; testMsIds: number[] }
+export const workerForm = (s: WorkerStatus): WorkerForm => ({
+  interval: String(s.settings.interval_seconds), lineCap: String(s.settings.line_monthly_cap),
+  testMode: !!s.settings.test_mode, testMsIds: [...(s.settings.test_ms_ids ?? [])],
+});
+/** จำนวนส่วนที่ต่างจากค่าที่บันทึกไว้ (แสดง "ยังไม่ได้บันทึก N รายการ") */
+export function workerFormChanges(f: WorkerForm, saved: WorkerForm): number {
+  return [
+    f.interval.trim() !== saved.interval.trim(), f.lineCap.trim() !== saved.lineCap.trim(), f.testMode !== saved.testMode,
+    f.testMsIds.join(',') !== saved.testMsIds.join(','),
+  ].filter(Boolean).length;
+}
+/** แถบเตือนบนแท็บ Worker ตอนโหมดทดสอบเปิด (ปิด = null) */
+export function testModeBanner(s: WorkerStatus, label: (msId: number) => string): string | null {
+  if (!s.settings.test_mode) return null;
+  const first = s.settings.test_ms_ids?.[0];
+  return first === undefined
+    ? 'โหมดทดสอบเปิดอยู่ · ยังไม่ได้เลือกห้องทดสอบ — จะไม่ส่งข้อความใด ๆ'
+    : `โหมดทดสอบเปิดอยู่ · ข้อความทุกอันส่งไปห้องทดสอบ ${label(first)} ยังไม่ถึงลูกค้าจริง`;
+}
+export const lineCapText = (sent: number, cap: number): string =>
+  `${Number(sent || 0).toLocaleString('th-TH')} / ${cap > 0 ? cap.toLocaleString('th-TH') : 'ไม่จำกัด'}`;
+
 /* ---------- template ---------- */
 export const TEMPLATE_VARS = [
   { key: '{ชื่อ}', label: 'ชื่อลูกค้า', sample: 'คุณสมใจ' },
@@ -339,7 +363,9 @@ export function validateTemplate(name: string, body: string): string | null {
   return null;
 }
 
-export const activeTemplates = (ts: ReadonlyArray<Template>, brand: Brand): Template[] => ts.filter((t) => t.brand === brand && t.active);
+/** template ที่เปิดใช้ของแบรนด์นั้น · audience = เฉพาะที่ใช้กับกลุ่มนั้น (ไม่มี audience = ใช้ได้ทุกกลุ่ม) */
+export const activeTemplates = (ts: ReadonlyArray<Template>, brand: Brand, audience?: TemplateAudience): Template[] =>
+  ts.filter((t) => t.brand === brand && t.active && (!audience || !t.audience?.length || t.audience.includes(audience)));
 
 /** แทน/เพิ่ม template ในรายการ (ผลของ dsales_template_save) */
 export function upsertTemplate(ts: ReadonlyArray<Template>, t: Template): Template[] {
