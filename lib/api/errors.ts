@@ -26,6 +26,7 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   batch_too_large: 'เลือกลูกค้าเกินจำนวนสูงสุดต่อชุด',
   too_many_phones: 'ส่งเบอร์เกินจำนวนสูงสุดต่อครั้ง',
   invalid_template: 'template ไม่ถูกต้อง ต้องมีชื่อและข้อความ',
+  invalid_audience: 'กลุ่มลูกค้าของ template ไม่ถูกต้อง',
   invalid_setting: 'ค่าตั้งค่าไม่ถูกต้อง (ระยะห่าง 5–3600 วินาที, เพดาน LINE ตั้งแต่ 0)',
   not_worker: 'บัญชีนี้ไม่ใช่บัญชีของ worker',
   unknown_worker: 'ไม่พบ worker นี้ (ต้องเคยส่งสัญญาณเข้ามาก่อน)',

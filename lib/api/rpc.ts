@@ -6,7 +6,7 @@ import { rowsTotal } from './map';
 import type {
   ProductRow,
   BaseFilterJson, BatchDetail, BatchRow, CampaignRow, ChannelRowJson, ChatSessionJson, ContactType, EnqueueResult, JstTagRow, LeadJson, LeadStatus, MeRow,
-  MemberJson, MemberTagsRow, NewCampaign, NewLeadCountsJson, NewLeadRowJson, NewLeadFollowJson, NewLeadLogJson, NewLeadPreviewRow, NewLeadSendResult, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateInput, WorkerRoom,
+  MemberJson, MemberTagsRow, NewCampaign, NewLeadCountsJson, NewLeadRowJson, NewLeadFollowJson, NewLeadLogJson, NewLeadPreviewRow, NewLeadSendResult, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateAudience, TemplateInput, TemplateUsage, WorkerRoom,
   WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson,
 } from './types';
 
@@ -112,9 +112,14 @@ export async function setCampaignClaimMode(id: string, mode: ClaimMode): Promise
 }
 
 /* ---------- ส่งข้อความผ่าน JST worker (outreach contract ข้อ 2) ---------- */
-export const getTemplates = (brand: Brand | null) => call<Template[]>('dsales_templates_list', { p_brand: brand || null });
+/** audience = กรอง template ที่ใช้กับกลุ่มนั้น (ไม่ส่ง = ทุกกลุ่ม) */
+export const getTemplates = (brand: Brand | null, audience?: TemplateAudience) =>
+  call<Template[]>('dsales_templates_list', { p_brand: brand || null, ...(audience ? { p_audience: audience } : {}) });
 export const saveTemplate = (t: TemplateInput) =>
-  call<Template>('dsales_template_save', { p_id: t.id, p_brand: t.brand, p_name: t.name.trim(), p_body: t.body, p_active: t.active });
+  call<Template>('dsales_template_save', {
+    p_id: t.id, p_brand: t.brand, p_name: t.name.trim(), p_body: t.body, p_active: t.active, p_audience: t.audience,
+  });
+export const getTemplateUsage = () => call<TemplateUsage[]>('dsales_template_usage', {});
 /** forUser = หัวหน้าส่งในนามเซลล์คนนั้น (กติกาเหมือนเซลล์ส่งเอง, จองลูกค้าในถังให้เซลล์) */
 export const previewOutreach = (phones: string[], templateId: string, forUser?: string | null) =>
   call<PreviewRow[]>('dsales_outreach_preview', { p_phones: phones, p_template: templateId, ...(forUser ? { p_for: forUser } : {}) });

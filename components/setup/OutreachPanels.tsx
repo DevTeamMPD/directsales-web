@@ -70,7 +70,7 @@ export function TemplatePanel() {
     await once('template-save', async () => {
       setSaving(true);
       try {
-        const t = await saveTemplate({ ...input, brand });
+        const t = await saveTemplate({ ...input, brand, audience: all?.find((x) => x.id === input.id)?.audience ?? ['customer', 'new_lead'] });
         setLiveList((l) => upsertTemplate(l ?? [], t));
         setForm(EMPTY_TPL);
         toast(done);

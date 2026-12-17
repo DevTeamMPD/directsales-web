@@ -32,7 +32,8 @@ describe('fixturePayload', () => {
 
   it('carries sample outreach templates, batches and worker status', () => {
     const o = fixturePayload().outreachDemo;
-    expect(o?.templates.filter((t) => t.active).map((t) => t.brand)).toEqual(['bebeplay', 'hosttail']);
+    expect(o?.templates.filter((t) => t.active).map((t) => t.brand)).toEqual(['bebeplay', 'bebeplay', 'hosttail']);
+    expect(o?.usage.map((u) => u.template_id)).toEqual(['tpl-bebe-1', 'tpl-host-1']);
     expect(o?.batches.map((b) => b.id)).toEqual(['ob-demo-1', 'ob-demo-2']);
     expect(Object.keys(o?.details ?? {})).toEqual(['ob-demo-1', 'ob-demo-2']);
     expect(o?.worker.settings).toMatchObject({ test_mode: true, max_batch: 50 });

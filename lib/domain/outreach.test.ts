@@ -186,7 +186,7 @@ describe('templates', () => {
     expect(validateTemplate(' ', 'x')).toBe('ใส่ชื่อ template');
     expect(validateTemplate('a', ' ')).toBe('ใส่ข้อความของ template');
     expect(validateTemplate('a', 'b')).toBeNull();
-    const t = { id: 'T1', brand: 'bebeplay' as const, name: 'a', body: 'b', active: true, updated_at: null };
+    const t = { id: 'T1', brand: 'bebeplay' as const, name: 'a', body: 'b', active: true, audience: ['customer' as const], updated_at: null };
     expect(upsertTemplate([t], { ...t, name: 'z' })).toEqual([{ ...t, name: 'z' }]);
     expect(upsertTemplate([t], { ...t, id: 'T2' })).toHaveLength(2);
   });

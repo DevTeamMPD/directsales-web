@@ -5,7 +5,7 @@ vi.mock('@/lib/supabase/client', () => ({ db: () => ({ rpc, from }) }));
 
 import {
   addMember, cancelOutreach, claimCustomer, enqueueOutreach, findWorkerRooms, getBaseCustomers, getMe, getNewLeadHistory, getNewLeads, getRoomsForPhones,
-  getOutreachBatch, getOutreachBatches, getRfmConfig, getRfmMap, getTemplates, getWorkerStatus, logContact, logNewLead, previewNewLeadSend, previewOutreach,
+  getOutreachBatch, getOutreachBatches, getRfmConfig, getRfmMap, getTemplateUsage, getTemplates, getWorkerStatus, logContact, logNewLead, previewNewLeadSend, previewOutreach,
   saveTemplate, sendNewLeads, setCampaignClaimMode, setWorkerSettings,
 } from './rpc';
 
@@ -94,13 +94,19 @@ describe('rpc wrappers', () => {
 
 describe('outreach rpc wrappers (outreach contract ข้อ 2)', () => {
   beforeEach(() => rpc.mockResolvedValue({ data: [], error: null }));
-  it('templates: list per brand (null = every brand) and save', async () => {
+  it('templates: list per brand / audience (null = every brand), save with audience, usage', async () => {
     await getTemplates('bebeplay');
     expect(rpc).toHaveBeenLastCalledWith('dsales_templates_list', { p_brand: 'bebeplay' });
     await getTemplates(null);
     expect(rpc).toHaveBeenLastCalledWith('dsales_templates_list', { p_brand: null });
-    await saveTemplate({ id: null, brand: 'hosttail', name: '  ทักลูกค้าเก่า ', body: 'สวัสดี {ชื่อ}', active: true });
-    expect(rpc).toHaveBeenLastCalledWith('dsales_template_save', { p_id: null, p_brand: 'hosttail', p_name: 'ทักลูกค้าเก่า', p_body: 'สวัสดี {ชื่อ}', p_active: true });
+    await getTemplates('hosttail', 'new_lead');
+    expect(rpc).toHaveBeenLastCalledWith('dsales_templates_list', { p_brand: 'hosttail', p_audience: 'new_lead' });
+    await saveTemplate({ id: null, brand: 'hosttail', name: '  ทักลูกค้าเก่า ', body: 'สวัสดี {ชื่อ}', active: true, audience: ['customer'] });
+    expect(rpc).toHaveBeenLastCalledWith('dsales_template_save', {
+      p_id: null, p_brand: 'hosttail', p_name: 'ทักลูกค้าเก่า', p_body: 'สวัสดี {ชื่อ}', p_active: true, p_audience: ['customer'],
+    });
+    await getTemplateUsage();
+    expect(rpc).toHaveBeenLastCalledWith('dsales_template_usage', {});
   });
   it('preview / enqueue pass phones and the template id', async () => {
     await previewOutreach(['0811111111', '0822222222'], 'T1');
