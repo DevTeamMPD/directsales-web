@@ -326,6 +326,31 @@ th.r, td.r { text-align: right; }
 .tpl-foot-btns { display: flex; gap: 8px; }
 .tpl-sheet-bg { display: none; }
 
+/* ---------- แท็บ Worker ส่งข้อความ (/setup?tab=worker) ---------- */
+.wk { display: flex; flex-direction: column; gap: 16px; }
+.wk-banner a { color: inherit; font-weight: 600; }
+.wk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.wk-stat {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
+.wk-stat b { font-size: 20px; }
+.wk-workers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.wk-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.wk-card.primary { border-color: var(--accent); }
+.wk-card-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk-card-h .badge { margin-left: auto; }
+.wk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--bad); }
+.wk-dot.on { background: var(--ok); }
+.wk-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.wk-facts dt { font-size: 12px; color: var(--muted); }
+.wk-facts dd { margin: 0; font-size: 13px; }
+.wk .bad { color: var(--bad); }
+.wk-err summary { cursor: pointer; color: var(--bad); font-size: 13px; }
+.wk-set { display: flex; flex-direction: column; gap: 14px; }
+.wk-test-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--radius); background: var(--fill-2); }
+.wk-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--divider); }
+
 /* ---------- modal ---------- */
 .modal-root {
   position: fixed; inset: 0; z-index: 50; background: var(--scrim);
@@ -720,6 +745,8 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .tpl-close { display: inline-grid; }
   .tpl-editor .form-grid { grid-template-columns: 1fr; }
   .tpl-aud label, .tpl-vars .chip { min-height: var(--tap); }
+  .wk-stats, .wk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wk-workers { grid-template-columns: 1fr; }
   .modal, .modal.sm {
     width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
