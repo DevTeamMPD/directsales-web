@@ -67,7 +67,7 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
     if (!live) return;
     let alive = true;
     setTplErr('');
-    getTemplates(brand).then(
+    getTemplates(brand, 'new_lead').then(
       (list) => {
         if (alive) setLiveTemplates({ brand, list: list || [] });
       },
@@ -83,8 +83,8 @@ export function NewLeadSendModal({ leads, onSent }: { leads: NewLead[]; onSent: 
   }, [live, brand, handleAuthError]);
 
   const templates = useMemo(() => {
-    if (!live) return activeTemplates(outreachDemo?.templates ?? [], brand);
-    return liveTemplates?.brand === brand ? activeTemplates(liveTemplates.list, brand) : null;
+    if (!live) return activeTemplates(outreachDemo?.templates ?? [], brand, 'new_lead');
+    return liveTemplates?.brand === brand ? activeTemplates(liveTemplates.list, brand, 'new_lead') : null;
   }, [live, outreachDemo, liveTemplates, brand]);
   const template = templates?.find((t) => t.id === templateId) ?? null;
   const tplId = template?.id ?? null;

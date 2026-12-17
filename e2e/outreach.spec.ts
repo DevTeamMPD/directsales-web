@@ -90,6 +90,7 @@ for (const s of SIZES) {
 
       // เปลี่ยนเป็น Bebeplay: ลูกค้า Hosttail ถูกข้าม พร้อมบอกว่ามีห้องของอีกแบรนด์
       await page.locator('#so-brand').selectOption('bebeplay');
+      // tpl-bebe-3 (ใช้กับลูกค้าใหม่อย่างเดียว) ไม่อยู่ใน popup Direct Sale
       await expect(page.locator('#so-template option')).toHaveText(['ทักลูกค้าเก่า 6 เดือน']);
       await expect(page.locator('#so-summary')).toHaveText('จะส่ง 1 รายการ · ข้าม 2 รายการ');
       await expect(page.locator('[data-skip] .badge')).toHaveText(['มีห้องแชตของ Hosttail — เปลี่ยนแบรนด์ด้านบน', 'มีห้องแชตของ Hosttail — เปลี่ยนแบรนด์ด้านบน']);
