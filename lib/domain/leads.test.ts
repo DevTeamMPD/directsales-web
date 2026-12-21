@@ -209,4 +209,18 @@ describe('leadFilterCount (ตัวเลขบนปุ่ม "ตัวกร
     const f = { ...none, period: { from: '2026-11-04', to: '2026-11-04', key: 'today' } as Period };
     expect(leadFilterCount(f, { camp: true, rep: true, period: false })).toBe(0);
   });
+  it('counts the CDP filter only where the page shows it', () => {
+    expect(leadFilterCount({ ...none, cdp: 'cdp' }, { camp: true, rep: true, cdp: true })).toBe(1);
+    expect(leadFilterCount({ ...none, cdp: 'non' }, { camp: true, rep: true, cdp: false })).toBe(0);
+    expect(leadFilterCount({ ...none, cdp: 'all' }, { camp: true, rep: true, cdp: true })).toBe(0);
+  });
+});
+
+describe('filtered by CDP membership (P3)', () => {
+  const two = [{ ...base[0], id: 'A', cdp: true }, { ...base[1], id: 'B', cdp: false }, { ...base[2], id: 'C' }];
+  it('all = every lead, cdp = members only, non = everyone else (unknown counts as non-member)', () => {
+    expect(ids(filtered(two, f({ sort: 'none' })))).toEqual(['A', 'B', 'C']);
+    expect(ids(filtered(two, f({ sort: 'none', cdp: 'cdp' })))).toEqual(['A']);
+    expect(ids(filtered(two, f({ sort: 'none', cdp: 'non' })))).toEqual(['B', 'C']);
+  });
 });

@@ -41,6 +41,8 @@ export interface LeadJson {
   bills: string[] | null; total: number | null; lastBuy: string | null; orders: number | null;
   /** กลุ่มลูกค้า RFM + วันที่ไม่ได้ซื้อ จาก dsales_customer_base (ค่าเดียวกับ /mine) — null = เบอร์ไม่อยู่ในฐานลูกค้า (20261126140000) */
   rfm?: string | null; dormantDays?: number | null;
+  /** เบอร์เป็นสมาชิก CDP (อยู่ใน dsales_personas) — 20261221110000 */
+  cdp?: boolean;
   interactions: InteractionJson[] | null;
 }
 
@@ -54,6 +56,8 @@ export interface Lead {
   bills?: string[]; total?: number | null; lastBuy?: string | null; orders?: number | null;
   /** จาก server เท่านั้น (fixture ไม่มี — leadRfm คำนวณจากประวัติซื้อแทน) */
   rfm?: string | null; dormantDays?: number | null;
+  /** สมาชิก CDP — จาก server เท่านั้น (fixture ไม่มี) */
+  cdp?: boolean;
   interactions: Interaction[]; purchases: Purchase[];
   dsSince?: string | null; systemLog?: SystemNote[]; ai?: LeadAi | null;
   _pl?: 'loading' | 'done'; chatCheck?: ChatCheck | null;

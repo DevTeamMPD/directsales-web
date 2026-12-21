@@ -529,6 +529,7 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
 .tag.persona-kid { color: var(--bebe); background: var(--bebe-soft); font-weight: 600; }
 .tag.persona-kid.due { color: var(--violet); background: var(--violet-soft); }
 .tag.persona-line { color: var(--info); background: var(--info-soft); }
+.tag.cdp-tag { color: var(--violet); background: var(--violet-soft); font-weight: 600; font-size: 11px; padding: 1px 6px; margin-left: 6px; font-family: inherit; vertical-align: 1px; }
 .persona-soon { color: var(--warn); font-weight: 600; }
 .ch-bar.mini.ch-cell { margin: 0; width: 116px; } /* up to 3 icons per line */
 .tag.chat-ok { color: var(--ok); background: var(--ok-soft); font-weight: 600; }
