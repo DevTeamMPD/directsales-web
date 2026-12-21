@@ -262,3 +262,13 @@ export interface NewLeadPreviewRow {
 }
 /** batch_id = null เมื่อไม่มีห้องเข้าคิวเลย */
 export interface NewLeadSendResult { batch_id: string | null; queued: number; skipped: Array<{ ms_id: number | string; reason: NewLeadSendSkip }> }
+
+/* ---------- Persona จาก CDP (dsales_persona) ---------- */
+export interface PersonaChild { gender: 'male' | 'female' | null; due: boolean; months: number | null; dueInDays: number | null }
+export interface PersonaPet { species: 'dog' | 'cat' | 'other' | null; breed: string | null; months: number | null; weightKg: number | null }
+export interface PersonaWarranty { sku: string; product: string | null; purchasedOn: string | null; expiresOn: string | null; daysLeft: number | null }
+/** null = ไม่ใช่สมาชิก CDP หรือไม่มีสิทธิ์ดูเบอร์นี้ */
+export interface PersonaJson {
+  brands: string[]; gender: 'male' | 'female' | null; province: string | null; lineFollow: boolean;
+  children: PersonaChild[]; pets: PersonaPet[]; warranties: PersonaWarranty[]; refreshedAt: string;
+}

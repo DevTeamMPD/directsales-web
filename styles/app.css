@@ -519,6 +519,17 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
 .chk-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .chk-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .chk-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.persona { border-radius: 12px; padding: 10px 12px; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+.persona-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.persona-tags, .persona-v { display: flex; flex-wrap: wrap; gap: 4px; }
+.persona-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: start; }
+.persona-k { font-size: 12px; color: var(--muted); padding-top: 2px; }
+.persona-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.persona-list li { display: flex; flex-direction: column; }
+.tag.persona-kid { color: var(--bebe); background: var(--bebe-soft); font-weight: 600; }
+.tag.persona-kid.due { color: var(--violet); background: var(--violet-soft); }
+.tag.persona-line { color: var(--info); background: var(--info-soft); }
+.persona-soon { color: var(--warn); font-weight: 600; }
 .ch-bar.mini.ch-cell { margin: 0; width: 116px; } /* up to 3 icons per line */
 .tag.chat-ok { color: var(--ok); background: var(--ok-soft); font-weight: 600; }
 
