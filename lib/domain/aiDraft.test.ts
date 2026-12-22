@@ -96,6 +96,8 @@ describe('AI draft message', () => {
     expect(q).toContain('ข้อมูลสินค้าสำหรับตอบคำถาม (รายละเอียดเต็มจากแบรนด์ — ใช้ตอบคำถามของลูกค้าได้ตามตัวอักษร):\n【bebeplay ชั้นเปลี่ยนผ้าอ้อม พร้อมเครื่องชั่งน้ำหนัก】 วัยที่เหมาะ: แรกเกิดขึ้นไป\n• รองรับน้ำหนักได้ 50 กิโลกรัม\n• ขนาดสินค้า : 76.5 x 54 x 94 cm');
     expect(q).not.toContain('แคตตาล็อกสินค้า (');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ตอบในข้อความเลย');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเอาตัวเลขของเรื่องอื่นมาตอบแทน');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ให้ข้อมูลที่เกี่ยวข้องซึ่งมีอยู่ทันที');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเขียนว่า "กำลังสอบถามทีม"');
   });
   it('replyWindowText gives a two-hour window and wraps past midnight', () => {
