@@ -3,6 +3,7 @@ import { normalizeSearchPhone } from '@/lib/phone';
 import { db } from '@/lib/supabase/client';
 import { RpcError } from './errors';
 import { rowsTotal } from './map';
+import type { RepeatInfoJson } from '@/lib/domain/repeat';
 import type {
   ProductRow,
   BaseFilterJson, BatchDetail, BatchRow, CampaignRow, ChannelRowJson, ChatSessionJson, ContactType, EnqueueResult, JstTagRow, LeadJson, LeadStatus, MeRow,
@@ -202,4 +203,10 @@ export const saveProductSegment = (x: { id: string | null; category: string; mod
 export const sendAiDrafts = (items: Array<{ lead: string; text: string }>, forUser?: string | null) =>
   call<{ batches: string[]; queued: number; skipped: Array<{ lead: string; reason: string }> }>('dsales_ai_draft_send', {
     p_items: items, ...(forUser ? { p_for: forUser } : {}),
+  });
+
+/** รายการถึงรอบซื้อซ้ำ (แถวรูปแบบเดียวกับ dsales_base_customers + repeat) · limit 0 = เฉพาะจำนวน */
+export const getRepeatDue = (scope: BaseScope, brand: Brand | null, asUser?: string | null, limit = 100) =>
+  call<{ counts: Partial<Record<'total' | 'over' | 'today' | 'soon', number | string>>; rows: Array<PoolRowJson & { repeat: RepeatInfoJson }> }>('dsales_repeat_due', {
+    p_scope: scope, p_brand: brand || null, p_limit: limit, ...(asUser ? { p_as: asUser } : {}),
   });

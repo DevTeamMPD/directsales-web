@@ -20,7 +20,7 @@ import { useActor } from '@/lib/state/useActor';
  * ร่างทีละคนผ่าน POST /api/ai/lead-draft (พร้อมกัน 3) → เซลล์ไล่ตรวจ/แก้ แล้วกด "ตรวจแล้ว" → "ส่งที่ตรวจแล้วเข้าคิว" (dsales_ai_draft_send)
  * เข้าคิว JST worker เดิมด้วยข้อความรายคน — ส่งเฉพาะรายการที่ตรวจแล้ว · แก้ข้อความหลังตรวจ = ต้องตรวจใหม่ · สูงสุด AI_BATCH_MAX คนต่อครั้ง
  */
-export function AiDraftBatchModal({ leads, onSent }: { leads: Lead[]; onSent?: () => void }) {
+export function AiDraftBatchModal({ leads, onSent }: { leads: ReadonlyArray<Pick<Lead, 'id' | 'name'>>; onSent?: () => void }) {
   const { once, toast, toastError, handleAuthError } = useActions();
   const { forUser, viewName } = useActor();
   const targets = useMemo(() => leads.slice(0, AI_BATCH_MAX), [leads]);

@@ -9,7 +9,8 @@ import { useLeadActions } from '@/components/leads/useLeadActions';
 import { FilterButton, FilterSheet } from '@/components/ui/FilterSheet';
 import { errorMessage } from '@/lib/api/errors';
 import { mapPoolRow, rowsTotal } from '@/lib/api/map';
-import { getBaseCustomers, getBaseSegmentCounts, getJstAdminTags } from '@/lib/api/rpc';
+import { getBaseCustomers, getBaseSegmentCounts, getJstAdminTags, getRepeatDue } from '@/lib/api/rpc';
+import { mapRepeatCounts } from '@/lib/domain/repeat';
 import { rfmCountMap, rfmRule } from '@/lib/domain/rfm';
 import type { PoolRow } from '@/lib/api/types';
 import { PAGE, PATHS, type Brand } from '@/lib/constants';
@@ -28,6 +29,7 @@ import { useActor } from '@/lib/state/useActor';
 import { BrandTags } from './BrandTags';
 import { ChannelCell } from './ChannelCell';
 import { POOL_DEBOUNCE_MS } from './PoolPanel';
+import { RepeatPanel } from './RepeatPanel';
 import { RowButton } from './RowButton';
 import { SelectionBar } from './SelectionBar';
 import { useBulkFollow, useCustomerClaim } from './useCustomerClaim';
@@ -148,6 +150,26 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
     }
     return map;
   }, [live, embedded, customers, leads, scope, b, today, meId]);
+  // ชิป "ถึงรอบซื้อซ้ำ" (ล็อกอินจริง, ไม่ใช่โหมดฝัง): กดแล้วแสดง RepeatPanel แทนตาราง · จำนวนบนชิปโหลดแยก (limit 0)
+  const canRepeat = live && !embedded;
+  const [repeatOn, setRepeatOn] = useState(false);
+  const [repeatN, setRepeatN] = useState<{ key: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!canRepeat) return;
+    let alive = true;
+    getRepeatDue(scope, b || null, scope === 'mine' ? forUser : null, 0).then(
+      (res) => {
+        if (alive) setRepeatN({ key: countKey, n: mapRepeatCounts(res?.counts).total });
+      },
+      (e: unknown) => {
+        if (alive) handleAuthError(e);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [canRepeat, scope, b, countKey, forUser, handleAuthError]);
+  const repeatCount = repeatN?.key === countKey ? repeatN.n : null;
   const counts =live ? (liveCounts?.key === countKey ? liveCounts.map : null) : demoCounts;
 
   // ตัวกรองใน URL (รีเฟรช/ส่งลิงก์แล้วยังอยู่)
@@ -282,7 +304,15 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
         <div className="toolbar">
           {embedded ? <span className="tag" id="base-fixed-rfm">กลุ่ม: {fixedRfm}</span> : <span className="sub m-hide">กลุ่มลูกค้า</span>}
           <div className="chip-row">
-            {(embedded ? [] : RFM_OPTIONS).map((o) => {
+            {canRepeat ? (
+              <button
+                type="button" id="base-repeat" className={`chip ${repeatOn ? 'active' : ''}`} aria-pressed={repeatOn} data-n={repeatCount ?? undefined}
+                title="ลูกค้าที่ซื้อของชิ้นเดิมซ้ำ 3 ครั้งขึ้นไป และใกล้ถึงหรือเลยรอบซื้อปกติของตัวเอง" onClick={() => setRepeatOn((x) => !x)}
+              >
+                <span className="lbl">ถึงรอบซื้อซ้ำ</span>{repeatCount !== null ? <span className="count num">{repeatCount.toLocaleString('th-TH')}</span> : null}
+              </button>
+            ) : null}
+            {(embedded || repeatOn ? [] : RFM_OPTIONS).map((o) => {
               const on = f.filters.rfm.includes(o.value);
               const n = counts ? (counts[o.value] ?? 0) : null;
               if (!o.value && !on && !n) return null; // ยังไม่จัดกลุ่ม: แสดงเฉพาะเมื่อมีลูกค้า
@@ -293,22 +323,23 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
                 </button>
               );
             })}
-            <button
+            {repeatOn ? null : <button
               type="button" id="base-chat" className={`chip ${f.filters.hasChat ? 'active' : ''}`} aria-pressed={f.filters.hasChat}
               title="เฉพาะลูกค้าที่ worker ส่งข้อความได้ (ของแบรนด์ที่เลือก)" onClick={() => setFilters((x) => ({ ...x, hasChat: !x.hasChat }))}
             >
               ส่งแชตได้
-            </button>
+            </button>}
           </div>
         </div>
-        <div className="toolbar">
+        <div className="toolbar" hidden={repeatOn}>
           {sheet ? null : fields}
           <button type="button" className="btn sm m-hide" id="base-clear" disabled={!filtered} onClick={() => setFilters(() => EMPTY_FILTERS)}>ล้างตัวกรอง</button>
           <span className="sub num" id="base-count">{busy ? '' : embedded && total != null ? `ติดต่อได้ตอนนี้ ${total.toLocaleString('th-TH')} คน` : resultCountText(total)}</span>
         </div>
       </div>
-      {data.err ? <div className="login-err">{data.err}</div> : null}
-      <div className="card table-wrap cards base-cards">
+      {repeatOn ? <RepeatPanel scope={scope} brand={b} /> : null}
+      {data.err && !repeatOn ? <div className="login-err">{data.err}</div> : null}
+      <div className="card table-wrap cards base-cards" hidden={repeatOn}>
         <table>
           <thead>
             <tr>
@@ -358,7 +389,7 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
           </tbody>
         </table>
       </div>
-      <div className="toolbar">
+      <div className="toolbar" hidden={repeatOn}>
         <button className="btn sm" data-pool="prev" disabled={f.page === 0} onClick={() => setF((x) => ({ ...x, page: x.page - 1 }))}>← ก่อนหน้า</button>
         <span className="sub num">{pageRange(f.page, rows.length, total)}</span>
         <button className="btn sm" data-pool="next" disabled={!canNext(f.page, rows.length, total)} onClick={() => setF((x) => ({ ...x, page: x.page + 1 }))}>ถัดไป →</button>
@@ -373,7 +404,7 @@ export function BasePage({ scope, fixedRfm }: { scope: BaseScopeKey; fixedRfm?: 
         </FilterSheet>
       ) : null}
       <SelectionBar
-        count={sel.size} max={max} onClear={() => setSel(new Map())} onSend={openSend}
+        count={repeatOn ? 0 : sel.size} max={max} onClear={() => setSel(new Map())} onSend={openSend}
         extra={scope === 'mine' ? (
           <button
             className="btn" id="sel-follow" disabled={!bar.canSend} title="ส่งลูกค้าที่เลือกเข้าหน้า Direct Sale เพื่อติดตามใกล้ชิด"
