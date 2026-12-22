@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BAR_DUE_AT, barPct, cycleText, daysSince, draftPlan, mapRepeat, mapRepeatCounts, repeatStatus, timesText } from './repeat';
+import {
+  BAR_DUE_AT, barPct, cycleText, daysSince, draftPlan, mapRepeat, mergeKept, mapRepeatCounts, repeatStatus, timesText, type RepeatRow,
+} from './repeat';
 
 describe('repeat purchase due list', () => {
   it('maps the RPC json', () => {
@@ -34,5 +36,15 @@ describe('repeat purchase due list', () => {
     expect(p.claim).toEqual([{ phone: '082', name: 'B', brand: 'hosttail' }]);
     expect(p.skipped).toHaveLength(2);
     expect(draftPlan(rows, 'bebeplay').claim.map((c) => [c.phone, c.brand])).toEqual([['082', 'bebeplay'], ['083', 'bebeplay']]);
+  });
+  it('mergeKept keeps rows claimed on this page after the server list drops them', () => {
+    const row = (phone: string, dueIn: number, leadId: string | null = null): RepeatRow => ({
+      id: phone, name: phone, phone, segment: '', ltv: null, orders: null, last: null, brands: [], chat: '', leadId, mine: !!leadId, noCall: false,
+      takenName: '', taken: leadId ? 'me' : null, dormantDays: null, ownerTag: null, chatRooms: [], chatBrands: [],
+      repeat: { product: 'p', times: 3, cycleDays: 30, last: '2026-11-01', dueIn },
+    });
+    const out = mergeKept([row('a', -5), row('c', 2)], [row('b', -20, 'L2'), row('c', 2, 'L3')]);
+    expect(out.map((r) => [r.phone, r.leadId])).toEqual([['b', 'L2'], ['a', null], ['c', 'L3']]);
+    expect(mergeKept([row('a', -5)], [])).toHaveLength(1);
   });
 });

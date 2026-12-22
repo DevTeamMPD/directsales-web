@@ -17,6 +17,9 @@ begin
     into v_bad, v_n from dsales.dsales_repeat_cycles() c;
   assert v_bad = 0, format('%s cycle rows break the rules', v_bad);
   assert v_n = 0, 'one row per phone';
+  -- ไม่นับรายการที่ไม่ใช่สินค้า (20261222180000)
+  assert not exists (select 1 from dsales.dsales_repeat_cycles() c where lower(c.sku) in ('bebecare', 'dummy', 'invoice')
+                        or lower(c.product) like '%warranty%' or c.product like '%ใบแจ้งหนี้%'), 'no warranty / invoice / dummy rows';
   -- ตรวจรอบของ 1 เบอร์กับการคำนวณตรง ๆ
   assert not exists (
     select 1 from (select * from dsales.dsales_repeat_cycles() limit 5) c

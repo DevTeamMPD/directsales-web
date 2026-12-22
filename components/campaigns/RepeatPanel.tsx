@@ -11,7 +11,7 @@ import { AI_BATCH_MAX } from '@/lib/domain/aiDraftBatch';
 import { defaultOutreachBrand, pageCheckState, setPageSelected, toggleSelect, type SelRow } from '@/lib/domain/outreach';
 import type { BaseScopeKey } from '@/lib/domain/pool';
 import {
-  BAR_DUE_AT, barPct, cycleText, daysSince, draftPlan, mapRepeat, mapRepeatCounts, repeatStatus, timesText, type RepeatCounts, type RepeatRow,
+  BAR_DUE_AT, barPct, cycleText, daysSince, draftPlan, mapRepeat, mapRepeatCounts, mergeKept, repeatStatus, timesText, type RepeatCounts, type RepeatRow,
 } from '@/lib/domain/repeat';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 import { useActor } from '@/lib/state/useActor';
@@ -30,6 +30,8 @@ export function RepeatPanel({ scope, brand, onCounts }: { scope: BaseScopeKey; b
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState<ReadonlyMap<string, SelRow>>(() => new Map());
   const [working, setWorking] = useState(false);
+  // แถวที่เพิ่งจองจากหน้านี้ (ถังกลาง: จองแล้วหลุดจากรายการของ RPC) — เก็บไว้แสดงต่อจนกว่าจะออกจากหน้า กันลูกค้า "หาย" หลังกดร่าง
+  const kept = useRef(new Map<string, RepeatRow>());
   const headBox = useRef<HTMLInputElement>(null);
   const asUser = scope === 'mine' ? forUser : null;
 
@@ -40,7 +42,8 @@ export function RepeatPanel({ scope, brand, onCounts }: { scope: BaseScopeKey; b
       .then((res) => {
         if (!alive) return;
         const counts = mapRepeatCounts(res?.counts);
-        setData({ rows: (res?.rows || []).map((r) => ({ ...mapPoolRow(r, meId), repeat: mapRepeat(r.repeat) })), counts, err: '' });
+        const fresh = (res?.rows || []).map((r) => ({ ...mapPoolRow(r, meId), repeat: mapRepeat(r.repeat) }));
+        setData({ rows: mergeKept(fresh, [...kept.current.values()]), counts, err: '' });
         onCounts?.(counts);
       })
       .catch((e: unknown) => {
@@ -76,6 +79,8 @@ export function RepeatPanel({ scope, brand, onCounts }: { scope: BaseScopeKey; b
             const lj = await claimCustomer(c.phone, c.brand, null, forUser);
             upsertLead(lj);
             leads.push({ id: lj.id, name: c.name });
+            const row = byPhone.get(c.phone);
+            if (row) kept.current.set(c.phone, { ...row, leadId: lj.id, mine: true, taken: meId });
           } catch (e) {
             if (handleAuthError(e)) return;
             notes.push(`${c.name}: ${errorMessage(e)}`);
@@ -85,7 +90,9 @@ export function RepeatPanel({ scope, brand, onCounts }: { scope: BaseScopeKey; b
         setWorking(false);
       }
       if (plan.claim.length) dispatch({ type: 'invalidatePool' });
+      const claimed = leads.length - plan.ready.length;
       if (notes.length) toast(`ข้าม ${notes.length} คน — ${notes[0]}${notes.length > 1 ? ' …' : ''}`);
+      else if (claimed) toast(`จองเข้า Direct Sale แล้ว ${claimed} คน — ดูต่อได้ที่หน้า Direct Sale`);
       if (leads.length) openModal(<AiDraftBatchModal leads={leads} onSent={() => setSel(new Map())} />, 'lg');
     });
   const openSend = () => {
@@ -131,6 +138,7 @@ export function RepeatPanel({ scope, brand, onCounts }: { scope: BaseScopeKey; b
                     <b>{r.name}</b>
                     <div className="sub mono">{r.phone}</div>
                     <div className="sub"><BrandTags brands={r.brands} />{r.segment ? <> · {r.segment}</> : null}{r.takenName ? <> · {r.takenName}</> : null}</div>
+                    {kept.current.has(r.phone) ? <span className="tag" data-repeat-claimed={r.phone}>อยู่ใน Direct Sale แล้ว</span> : null}
                   </td>
                   <td>
                     <div>{r.repeat.product}</div>

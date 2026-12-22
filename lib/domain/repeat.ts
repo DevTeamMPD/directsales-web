@@ -44,3 +44,12 @@ export function draftPlan(rows: ReadonlyArray<Pick<PoolRow, 'phone' | 'name' | '
   }
   return out;
 }
+
+/** รวมแถวที่เพิ่งจองจากหน้านี้กลับเข้ารายการ (แถวจาก server มาก่อนถ้าเบอร์ซ้ำ แต่คงสถานะจองแล้ว) เรียงเลยรอบนานสุดก่อน */
+export function mergeKept(fresh: ReadonlyArray<RepeatRow>, kept: ReadonlyArray<RepeatRow>): RepeatRow[] {
+  const keptBy = new Map(kept.map((k) => [k.phone, k] as const));
+  const seen = new Set(fresh.map((r) => r.phone));
+  const out = fresh.map((r) => { const k = keptBy.get(r.phone); return k ? { ...r, leadId: k.leadId, mine: true, taken: k.taken } : r; });
+  for (const k of kept) if (!seen.has(k.phone)) out.push(k);
+  return out.sort((a, b) => a.repeat.dueIn - b.repeat.dueIn || a.phone.localeCompare(b.phone));
+}
