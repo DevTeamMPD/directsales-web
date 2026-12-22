@@ -81,6 +81,17 @@ describe('AI draft message', () => {
     expect(hasInsights({ ...insights, cycleDays: null, repeat: [], alsoBought: [], warranties: [] })).toBe(false);
     expect(hasInsights(null)).toBe(false);
   });
+  it('buildDraftPrompt adds the brand catalog block only when it has products', () => {
+    const p = buildDraftPrompt(ctx({ products: {
+      owned: [{ name: 'bebeplay หมอนหัวทุย', age: 'แรกเกิด - 12 เดือน', desc: 'หายใจผ่านได้', note: 'ลูกโตเกินช่วงวัยของสินค้านี้แล้ว' }],
+      forAge: [{ name: 'bebeplay เก้าอี้ทานข้าว', age: '6 เดือน - 3 ปี', desc: 'ปรับได้ 3 ระดับ' }], related: [],
+    } }), 'friendly');
+    expect(p).toContain('แคตตาล็อกสินค้า (ข้อมูลจริงของแบรนด์):\nสินค้าที่ลูกค้ามี:\n- bebeplay หมอนหัวทุย · วัยที่เหมาะ: แรกเกิด - 12 เดือน · ลูกโตเกินช่วงวัยของสินค้านี้แล้ว · หายใจผ่านได้');
+    expect(p).toContain('เหมาะกับวัยของลูกตอนนี้ (ลูกค้ายังไม่มี):\n- bebeplay เก้าอี้ทานข้าว · วัยที่เหมาะ: 6 เดือน - 3 ปี · ปรับได้ 3 ระดับ');
+    expect(p).not.toContain('รายละเอียดของสินค้าที่ลูกค้าคล้ายกันซื้อ');
+    expect(buildDraftPrompt(ctx({ products: { owned: [], forAge: [], related: [] } }), 'friendly')).not.toContain('แคตตาล็อกสินค้า (');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเสนอสินค้าที่ไม่เหมาะกับวัยของลูกตอนนี้');
+  });
   it('replyWindowText gives a two-hour window and wraps past midnight', () => {
     expect(replyWindowText(20)).toBe('ลูกค้ามักตอบแชตช่วง 20:00–22:00');
     expect(replyWindowText(23)).toBe('ลูกค้ามักตอบแชตช่วง 23:00–01:00');
@@ -103,8 +114,8 @@ describe('AI draft message', () => {
     expect(openSlots('ไม่มีช่อง')).toEqual([]);
   });
   it('usedText / isDraftTone / system prompt carry the promo slot rule', () => {
-    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14, insights: true })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · รอบซื้อ/สินค้าที่เกี่ยวข้อง · สำนวนเซลล์ 14 ประโยค');
-    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0, insights: false })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
+    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14, insights: true, catalog: 3 })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · รอบซื้อ/สินค้าที่เกี่ยวข้อง · แคตตาล็อกสินค้า 3 รายการ · สำนวนเซลล์ 14 ประโยค');
+    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0, insights: false, catalog: 0 })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
     expect(isDraftTone('short')).toBe(true);
     expect(isDraftTone('rude')).toBe(false);
     expect(DRAFT_SYSTEM_PROMPT).toContain(PROMO_SLOT);

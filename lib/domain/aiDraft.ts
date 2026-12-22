@@ -1,5 +1,6 @@
 import { BRAND, type Brand } from '@/lib/constants';
 import { maskDigits } from './aiStatus';
+import { briefCount, type ProductBrief } from './productCatalog';
 
 /* ปุ่ม "AI ร่างข้อความ" ในป๊อปอัปลูกค้า (หน้า Direct Sale) — ฟังก์ชันล้วน ใช้ทั้ง API route ฝั่ง server และหน้าเว็บ */
 
@@ -44,6 +45,8 @@ export interface DraftContext {
   style?: string[];
   /** dsales_ai_draft_insights — route เติมให้ อ่านไม่ได้ = ไม่มี */
   insights?: DraftInsights | null;
+  /** ข้อมูลสินค้าจากแคตตาล็อกของแบรนด์ (productBrief) — route เติมให้ */
+  products?: ProductBrief | null;
 }
 /** ผลที่ AI ตอบ (ตรวจด้วย schema ที่ route) */
 export interface DraftResult { should_send: boolean; summary: string[]; offer: string; draft: string; reason: string }
@@ -52,7 +55,7 @@ export interface DraftResponse {
   result: DraftResult; tone: DraftTone;
   /** ชั่วโมง (เวลาไทย) ที่ลูกค้าพิมพ์แชตบ่อยที่สุด — ไม่มีข้อมูลพอ = null */
   replyHour: number | null;
-  used: { chat: number; buys: number; logs: number; cdp: boolean; rfm: string | null; noOutreach: boolean; style: number; insights: boolean };
+  used: { chat: number; buys: number; logs: number; cdp: boolean; rfm: string | null; noOutreach: boolean; style: number; insights: boolean; catalog: number };
 }
 
 export const DRAFT_SYSTEM_PROMPT = `คุณเป็นผู้ช่วยเซลล์ Direct Sale ของ MPD Group (แบรนด์ Bebeplay = สินค้าแม่และเด็ก, Hosttail = สินค้าสัตว์เลี้ยง)
@@ -69,7 +72,8 @@ reason = 1 ประโยค ว่าทำไมประเด็นนี�
 3. สินค้าที่เข้ากับสิ่งที่ลูกค้ามี: วัยของลูก / สัตว์เลี้ยงที่ลงทะเบียน หรือของที่ใช้คู่กับสินค้าที่ซื้อหรือลงทะเบียนประกันไว้
 4. "ลูกค้าที่ซื้อคล้ายกันมักซื้อด้วย": เสนอ 1 รายการที่เข้ากับของที่ลูกค้ามี
 5. ไม่มีข้อใดเลย: ทักตาม "แนวทางของกลุ่มลูกค้า" ด้วยสินค้าล่าสุดที่ลูกค้าซื้อ
-เสนอได้เฉพาะสินค้าที่มีชื่ออยู่ในข้อมูล (ประวัติซื้อ ประกัน แชต รายการที่ลูกค้าคล้ายกันซื้อ หรือข้อความที่หัวหน้าอนุมัติ) ห้ามตั้งชื่อสินค้าเอง
+เสนอได้เฉพาะสินค้าที่มีชื่ออยู่ในข้อมูล (ประวัติซื้อ ประกัน แชต แคตตาล็อกสินค้า รายการที่ลูกค้าคล้ายกันซื้อ หรือข้อความที่หัวหน้าอนุมัติ) ห้ามตั้งชื่อสินค้าเอง
+"แคตตาล็อกสินค้า" คือข้อมูลจริงของแบรนด์: ใช้จุดเด่นจากคำอธิบายได้ 1 ข้อที่ตรงกับลูกค้าคนนี้ (ไม่ลอกยาว) · "วัยที่เหมาะ" ต้องเคารพเสมอ ห้ามเสนอสินค้าที่ไม่เหมาะกับวัยของลูกตอนนี้ · สินค้าที่มีหมายเหตุว่าลูกโตเกินช่วงวัยแล้ว ไม่ต้องชวนซื้อซ้ำ ให้เสนอสินค้าในหมวด "เหมาะกับวัยของลูกตอนนี้" แทน · สินค้าสัตว์เลี้ยงที่ระบุว่าเหมาะกับสัตว์สูงวัย/ลูกสัตว์ ให้ดูอายุสัตว์เลี้ยงที่ลงทะเบียนประกอบ
 
 กติกาของ draft:
 - เขียนในนามแอดมินร้านของแบรนด์ที่ระบุ ลงท้ายแบบผู้หญิง (ค่ะ/นะคะ) เรียกลูกค้าว่า "คุณ" ตามด้วยชื่อ ถ้าชื่อดูไม่ใช่ชื่อคน ให้เรียก "คุณลูกค้า"
@@ -145,6 +149,14 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
       for (const t of x.approved) lines.push(`- ${t.name}: ${t.body}`);
     }
   }
+  const pb = c.products;
+  if (pb && briefCount(pb)) {
+    const line = (n: { name: string; age: string; desc: string; note?: string }) => `- ${n.name} · วัยที่เหมาะ: ${n.age}${n.note ? ` · ${n.note}` : ''}${n.desc ? ` · ${n.desc}` : ''}`;
+    lines.push('แคตตาล็อกสินค้า (ข้อมูลจริงของแบรนด์):');
+    if (pb.owned.length) { lines.push('สินค้าที่ลูกค้ามี:'); for (const n of pb.owned) lines.push(line(n)); }
+    if (pb.forAge.length) { lines.push('เหมาะกับวัยของลูกตอนนี้ (ลูกค้ายังไม่มี):'); for (const n of pb.forAge) lines.push(line(n)); }
+    if (pb.related.length) { lines.push('รายละเอียดของสินค้าที่ลูกค้าคล้ายกันซื้อ:'); for (const n of pb.related) lines.push(line(n)); }
+  }
   const style = (c.style ?? []).map((t) => maskDigits(t.trim())).filter(Boolean).slice(0, STYLE_MAX);
   if (style.length) {
     lines.push('ตัวอย่างสำนวนของเซลล์ (พิมพ์กับลูกค้ารายอื่น — ใช้เลียนวิธีพูดเท่านั้น):');
@@ -195,6 +207,7 @@ export function usedText(u: DraftResponse['used']): string {
     u.cdp ? 'ข้อมูลสมาชิก' : '',
     u.rfm ? `กลุ่ม ${u.rfm}` : '',
     u.insights ? 'รอบซื้อ/สินค้าที่เกี่ยวข้อง' : '',
+    u.catalog ? `แคตตาล็อกสินค้า ${u.catalog} รายการ` : '',
     u.style ? `สำนวนเซลล์ ${u.style} ประโยค` : '',
   ].filter(Boolean);
   return `AI อ่านจาก: ${parts.join(' · ')}`;

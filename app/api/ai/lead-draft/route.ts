@@ -3,6 +3,8 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, hasInsights, isDraftTone, type DraftContext, type DraftInsights, type DraftResponse } from '@/lib/domain/aiDraft';
 import { AI_MODEL } from '@/lib/domain/aiStatus';
+import { ageMonths, briefCount, productBrief } from '@/lib/domain/productCatalog';
+import { CATALOG } from '@/lib/server/catalog';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -50,6 +52,12 @@ export async function POST(req: Request) {
   // ข้อมูลเชิงขาย (รอบซื้อ สินค้าที่เกี่ยวข้อง ประกัน ข้อความที่ส่งแล้ว template ที่เปิดใช้): อ่านไม่ได้ = ร่างต่อด้วยข้อมูลหลัก
   const insRes = await db.rpc('dsales_ai_draft_insights', { p_lead: body.leadId });
   c.insights = insRes.error || !insRes.data || typeof insRes.data !== 'object' ? null : (insRes.data as DraftInsights);
+  // แคตตาล็อกสินค้าของแบรนด์: สินค้าที่ลูกค้ามี / เหมาะกับวัยลูกตอนนี้ / ที่ลูกค้าคล้ายกันซื้อ (คำอธิบาย + วัยที่เหมาะ)
+  c.products = productBrief(CATALOG, c.brand, {
+    bought: [...c.buys.map((b) => b.product), ...(c.insights?.repeat ?? []).map((r) => r.product), ...(c.insights?.warranties ?? []).map((w) => w.product)],
+    alsoBought: (c.insights?.alsoBought ?? []).map((a) => a.product),
+    childMonths: (c.cdp?.children ?? []).filter((k) => !k.due).map((k) => ageMonths(k.birth, c.today)).filter((m): m is number => m != null),
+  });
   c.style = Array.isArray(styleRes.data) ? (styleRes.data as unknown[]).filter((x): x is string => typeof x === 'string') : [];
 
   try {
@@ -72,7 +80,7 @@ export async function POST(req: Request) {
     }
     const out: DraftResponse = {
       result, tone, replyHour: c.insights?.replyHour ?? null,
-      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights) },
+      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights), catalog: briefCount(c.products) },
     };
     return Response.json(out, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
