@@ -22,7 +22,7 @@ describe('AI draft message', () => {
   });
   it('buildDraftPrompt lists brand, tone, purchases, RFM guidance, member data, logs and chat — with long numbers masked', () => {
     const p = buildDraftPrompt(ctx(), 'friendly');
-    expect(p).toContain('ร่างในนาม: แอดมินร้าน Hosttail · โทนข้อความ: เป็นกันเอง');
+    expect(p).toContain('ร่างในนาม: แอดมินร้าน Hosttail · โทนข้อความ: น่ารัก สดใส เป็นกันเอง');
     expect(p).toContain('ลูกค้า: ขวัญใจ ศรีสุข (ชื่อในแชต Kwanjai S.) · สถานะการติดตาม callback · นัดติดต่อ 2026-11-03 · เซลล์บันทึกว่าสนใจ: ทรายแมว');
     expect(p).toContain('การซื้อ: 4 ครั้ง · ซื้อล่าสุด 2026-09-18 (47 วันก่อน) · กลุ่มลูกค้า Loyal');
     expect(p).toContain('แนวทางของกลุ่มลูกค้า: ลูกค้าประจำ → เตือนรอบซื้อ');
@@ -146,5 +146,9 @@ describe('AI draft message', () => {
     expect(isDraftTone('short')).toBe(true);
     expect(isDraftTone('rude')).toBe(false);
     expect(DRAFT_SYSTEM_PROMPT).toContain(PROMO_SLOT);
+    expect(DRAFT_SYSTEM_PROMPT).toContain('น้ำเสียงน่ารักแบบข้อความของร้าน');
+    expect(DRAFT_SYSTEM_PROMPT).not.toContain('ไม่ใช้อีโมจิ ');
+    expect(buildDraftPrompt(ctx(), 'friendly')).toContain('ใช้อีโมจิ 3–5 ตัว');
+    expect(buildDraftPrompt(ctx(), 'polite')).toContain('ใช้อีโมจิ 1–2 ตัว');
   });
 });
