@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { runAiDraft } from '@/lib/api/ai';
-import { DRAFT_TONES, openSlots, usedText, type DraftResponse, type DraftTone } from '@/lib/domain/aiDraft';
+import { DRAFT_TONES, openSlots, replyWindowText, usedText, type DraftResponse, type DraftTone } from '@/lib/domain/aiDraft';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 import { CustomerModal } from './CustomerModal';
 
@@ -61,7 +61,7 @@ export function AiDraftModal({ id }: { id: string }) {
     <>
       <div className="modal-h"><h3>AI ร่างข้อความ · {lead.name}</h3><CloseButton /></div>
       <div className="modal-b ai-draft">
-        {busy && !res ? <p className="help" id="ad-loading">AI กำลังอ่านแชต ประวัติซื้อ และข้อมูลสมาชิกของลูกค้า…</p> : null}
+        {busy && !res ? <p className="help" id="ad-loading">AI กำลังอ่านแชต ประวัติซื้อ รอบซื้อ และข้อมูลสมาชิกของลูกค้า…</p> : null}
         {res ? (
           <>
             {res.result.summary.length ? (
@@ -72,6 +72,7 @@ export function AiDraftModal({ id }: { id: string }) {
             ) : null}
             {res.result.should_send ? (
               <>
+                {res.result.offer ? <div className="ai-draft-offer" id="ad-offer"><b>แนะนำเสนอ</b> {res.result.offer}</div> : null}
                 <div className="field">
                   <label>โทนข้อความ</label>
                   <div className="seg" id="ad-tone">
@@ -86,6 +87,7 @@ export function AiDraftModal({ id }: { id: string }) {
                 </div>
                 {slots.length ? <div className="warn" id="ad-slots">ยังมีช่อง {slots.join(' ')} ที่ต้องเติมหรือลบก่อนส่ง — AI ไม่แต่งราคาและโปรเอง</div> : null}
                 {res.result.reason ? <p className="help" id="ad-reason">เหตุผล: {res.result.reason}</p> : null}
+                {replyWindowText(res.replyHour) ? <p className="help" id="ad-time">{replyWindowText(res.replyHour)} — ส่งช่วงนี้มีโอกาสได้คำตอบมากกว่า</p> : null}
               </>
             ) : (
               <div className="warn" id="ad-nosend">AI ไม่แนะนำให้ส่งข้อความตอนนี้: {res.result.reason}</div>

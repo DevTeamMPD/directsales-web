@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, openSlots, PROMO_SLOT, STYLE_MAX, usedText, type DraftContext } from './aiDraft';
+import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, hasInsights, openSlots, PROMO_SLOT, replyWindowText, STYLE_MAX, usedText, type DraftInsights, type DraftContext } from './aiDraft';
 
 const ctx = (over: Partial<DraftContext> = {}): DraftContext => ({
   id: 'L1', name: 'ขวัญใจ ศรีสุข', chatName: 'Kwanjai S.', brand: 'hosttail', status: 'callback', callback: '2026-11-03', interest: 'ทรายแมว',
@@ -57,23 +57,54 @@ describe('AI draft message', () => {
     expect(buildDraftPrompt(ctx({ style: [] }), 'friendly')).not.toContain('ตัวอย่างสำนวนของเซลล์');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ตัวอย่างสำนวนของเซลล์');
   });
+  it('buildDraftPrompt adds sales insights: cycle, repeat items, warranties, co-purchases, sent messages and approved templates', () => {
+    const insights: DraftInsights = {
+      cycleDays: 40, daysSinceLast: 47, gender: 'female', replyHour: 20,
+      repeat: [{ product: 'ทรายแมว 10 ลิตร', times: 4, last: '2026-09-18' }],
+      alsoBought: [{ product: 'ที่ตักทราย', buyers: 12 }, { product: 'ห้องน้ำแมวทรงโดม', buyers: 7 }],
+      warranties: [{ product: 'คอนโดแมว รุ่น Mori', purchasedOn: '2026-01-05', expiresOn: '2027-01-05' }],
+      sent: [{ at: '2026-10-28 10:00', text: 'สวัสดีค่ะ โทร 0812345678' }],
+      approved: [{ name: 'ซื้อซ้ำ Hosttail', body: 'สวัสดีค่ะคุณ {ชื่อ} ทรายแมวลด 10% ถึงสิ้นเดือน' }],
+    };
+    const p = buildDraftPrompt(ctx({ insights }), 'friendly');
+    expect(p).toContain('รอบซื้อ: ซื้อห่างกันประมาณทุก 40 วัน · ซื้อล่าสุด 47 วันก่อน (ถึงรอบแล้ว)');
+    expect(p).toContain('สินค้าที่ซื้อซ้ำ: ทรายแมว 10 ลิตร (4 ครั้ง ล่าสุด 2026-09-18)');
+    expect(p).toContain('สินค้าที่ลงทะเบียนประกันไว้: คอนโดแมว รุ่น Mori (ซื้อ 2026-01-05)');
+    expect(p).toContain('ลูกค้าที่ซื้อคล้ายกันมักซื้อด้วย: ที่ตักทราย · ห้องน้ำแมวทรงโดม');
+    expect(p).toContain('ข้อความที่ระบบส่งไปแล้ว (ใหม่→เก่า):\n- 2026-10-28 10:00 สวัสดีค่ะ โทร [ตัวเลข]');
+    expect(p).toContain('- ซื้อซ้ำ Hosttail: สวัสดีค่ะคุณ {ชื่อ} ทรายแมวลด 10% ถึงสิ้นเดือน');
+    expect(p).toMatch(/มักซื้อด้วย: ที่ตักทราย · ห้องน้ำแมวทรงโดม\n/); // จำนวนผู้ซื้อไม่ส่งให้ AI
+    expect(buildDraftPrompt(ctx({ insights: { ...insights, daysSinceLast: 10 } }), 'friendly')).toContain('(ยังไม่ถึงรอบ)');
+    const none = buildDraftPrompt(ctx({ insights: { cycleDays: null, daysSinceLast: 5, gender: null, replyHour: null, repeat: [], alsoBought: [], warranties: [], sent: [], approved: [] } }), 'friendly');
+    expect(none).not.toMatch(/รอบซื้อ:|สินค้าที่ซื้อซ้ำ|ประกันไว้|มักซื้อด้วย|ส่งไปแล้ว|หัวหน้าอนุมัติ/);
+    expect(hasInsights(insights)).toBe(true);
+    expect(hasInsights({ ...insights, cycleDays: null, repeat: [], alsoBought: [], warranties: [] })).toBe(false);
+    expect(hasInsights(null)).toBe(false);
+  });
+  it('replyWindowText gives a two-hour window and wraps past midnight', () => {
+    expect(replyWindowText(20)).toBe('ลูกค้ามักตอบแชตช่วง 20:00–22:00');
+    expect(replyWindowText(23)).toBe('ลูกค้ามักตอบแชตช่วง 23:00–01:00');
+    expect(replyWindowText(0)).toBe('ลูกค้ามักตอบแชตช่วง 00:00–02:00');
+    expect(replyWindowText(null)).toBe('');
+    expect(replyWindowText(24)).toBe('');
+  });
   it('guardDraft blocks no-outreach groups and empty drafts, and tidies the text', () => {
-    const ok = guardDraft(ctx(), { should_send: true, summary: [' a ', '', 'b', 'c', 'd', 'e'], draft: '  สวัสดีค่ะ  \n\n\n\nสนใจไหมคะ ', reason: ' r ' });
-    expect(ok).toEqual({ should_send: true, summary: ['a', 'b', 'c', 'd'], draft: 'สวัสดีค่ะ\n\nสนใจไหมคะ', reason: 'r' });
-    expect(guardDraft(ctx(), { should_send: true, summary: [], draft: '  ', reason: '' })).toMatchObject({ should_send: false, draft: '', reason: 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' });
-    expect(guardDraft(ctx(), { should_send: false, summary: ['x'], draft: 'ทัก', reason: 'ลูกค้าแจ้งเคลม' })).toEqual({ should_send: false, summary: ['x'], draft: '', reason: 'ลูกค้าแจ้งเคลม' });
-    const no = guardDraft({ rfm: { ...ctx().rfm!, noOutreach: true } }, { should_send: true, summary: [], draft: 'ทัก', reason: 'r' });
+    const ok = guardDraft(ctx(), { should_send: true, summary: [' a ', '', 'b', 'c', 'd', 'e'], offer: '  ทรายแมว \n ถึงรอบ ', draft: '  สวัสดีค่ะ  \n\n\n\nสนใจไหมคะ ', reason: ' r ' });
+    expect(ok).toEqual({ should_send: true, summary: ['a', 'b', 'c', 'd'], offer: 'ทรายแมว ถึงรอบ', draft: 'สวัสดีค่ะ\n\nสนใจไหมคะ', reason: 'r' });
+    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: 'x', draft: '  ', reason: '' })).toMatchObject({ should_send: false, offer: '', draft: '', reason: 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' });
+    expect(guardDraft(ctx(), { should_send: false, summary: ['x'], offer: 'x', draft: 'ทัก', reason: 'ลูกค้าแจ้งเคลม' })).toEqual({ should_send: false, summary: ['x'], offer: '', draft: '', reason: 'ลูกค้าแจ้งเคลม' });
+    const no = guardDraft({ rfm: { ...ctx().rfm!, noOutreach: true } }, { should_send: true, summary: [], offer: 'x', draft: 'ทัก', reason: 'r' });
     expect(no.should_send).toBe(false);
     expect(no.reason).toContain('Loyal');
-    expect(guardDraft(ctx(), { should_send: true, summary: [], draft: 'ก'.repeat(2000), reason: '' }).draft).toHaveLength(800);
+    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: '', draft: 'ก'.repeat(2000), reason: '' }).draft).toHaveLength(800);
   });
   it('openSlots finds unfilled [..] slots once each', () => {
     expect(openSlots(`ของเข้าแล้วค่ะ ${PROMO_SLOT} สนใจไหมคะ ${PROMO_SLOT} [ชื่อสินค้า]`)).toEqual([PROMO_SLOT, '[ชื่อสินค้า]']);
     expect(openSlots('ไม่มีช่อง')).toEqual([]);
   });
   it('usedText / isDraftTone / system prompt carry the promo slot rule', () => {
-    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14 })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · สำนวนเซลล์ 14 ประโยค');
-    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0 })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
+    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14, insights: true })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · รอบซื้อ/สินค้าที่เกี่ยวข้อง · สำนวนเซลล์ 14 ประโยค');
+    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0, insights: false })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
     expect(isDraftTone('short')).toBe(true);
     expect(isDraftTone('rude')).toBe(false);
     expect(DRAFT_SYSTEM_PROMPT).toContain(PROMO_SLOT);

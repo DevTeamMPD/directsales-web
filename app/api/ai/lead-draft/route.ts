@@ -1,14 +1,14 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
-import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, type DraftContext, type DraftResponse } from '@/lib/domain/aiDraft';
+import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, hasInsights, isDraftTone, type DraftContext, type DraftInsights, type DraftResponse } from '@/lib/domain/aiDraft';
 import { AI_MODEL } from '@/lib/domain/aiStatus';
 import { createClient } from '@/lib/supabase/server';
 
 /**
  * POST /api/ai/lead-draft  { leadId: string, tone?: 'friendly' | 'polite' | 'short' }
  * เซลล์ = ลีดของตัวเอง, หัวหน้า = ทุกลีด (ตรวจใน dsales_ai_draft_context พร้อมเพดานต่อวัน)
- * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP + ตัวอย่างสำนวนของเซลล์ (dsales_ai_draft_style) → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
+ * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP + ตัวอย่างสำนวนของเซลล์ (dsales_ai_draft_style) + ข้อมูลเชิงขาย (dsales_ai_draft_insights) → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
  * ไม่ส่งข้อความและไม่เปลี่ยนลีด — บันทึกเฉพาะประวัติร่าง (dsales_ai_draft_save) เมื่อ AI ร่างให้
  * key อ่านจาก ANTHROPIC_API_KEY ฝั่ง server เท่านั้น
  */
@@ -18,6 +18,7 @@ export const maxDuration = 60;
 const Result = z.object({
   should_send: z.boolean(),
   summary: z.array(z.string()),
+  offer: z.string(),
   draft: z.string(),
   reason: z.string(),
 });
@@ -46,6 +47,9 @@ export async function POST(req: Request) {
   const c = ctxRes.data as DraftContext;
   // สำนวนของเซลล์: ไม่มี/อ่านไม่ได้ = ร่างต่อโดยไม่มีตัวอย่าง (ไม่ใช่เหตุให้ร่างไม่ได้)
   const styleRes = await db.rpc('dsales_ai_draft_style', { p_lead: body.leadId });
+  // ข้อมูลเชิงขาย (รอบซื้อ สินค้าที่เกี่ยวข้อง ประกัน ข้อความที่ส่งแล้ว template ที่เปิดใช้): อ่านไม่ได้ = ร่างต่อด้วยข้อมูลหลัก
+  const insRes = await db.rpc('dsales_ai_draft_insights', { p_lead: body.leadId });
+  c.insights = insRes.error || !insRes.data || typeof insRes.data !== 'object' ? null : (insRes.data as DraftInsights);
   c.style = Array.isArray(styleRes.data) ? (styleRes.data as unknown[]).filter((x): x is string => typeof x === 'string') : [];
 
   try {
@@ -67,8 +71,8 @@ export async function POST(req: Request) {
       if (saved.error) return json(STATUS[saved.error.message] ?? 400, saved.error.message);
     }
     const out: DraftResponse = {
-      result, tone,
-      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length },
+      result, tone, replyHour: c.insights?.replyHour ?? null,
+      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights) },
     };
     return Response.json(out, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {

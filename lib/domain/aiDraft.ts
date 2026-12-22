@@ -27,6 +27,14 @@ export interface DraftRfm {
 export interface DraftChild { nickname: string; birth: string | null; due: boolean; gender: string | null }
 export interface DraftPet { name: string; species: string | null; breed: string | null; birth: string | null; weightKg: number | null }
 export interface DraftCdp { memberSince: string | null; points: number; lineFollowed: boolean; birthMonth: number | null; children: DraftChild[]; pets: DraftPet[] }
+export interface DraftRepeat { product: string; times: number; last: string | null }
+export interface DraftAlso { product: string; buyers: number }
+export interface DraftWarranty { product: string; purchasedOn: string | null; expiresOn: string | null }
+/** ผลของ dsales_ai_draft_insights: ข้อมูลเชิงขายจากประวัติซื้อ ประกัน แชต คิวส่ง และ template ที่เปิดใช้ */
+export interface DraftInsights {
+  cycleDays: number | null; daysSinceLast: number | null; repeat: DraftRepeat[]; alsoBought: DraftAlso[]; warranties: DraftWarranty[];
+  gender: string | null; replyHour: number | null; sent: Array<{ at: string; text: string }>; approved: Array<{ name: string; body: string }>;
+}
 /** ผลของ dsales_ai_draft_context */
 export interface DraftContext {
   id: string; name: string; chatName: string | null; brand: Brand; status: string; callback: string | null; interest: string | null;
@@ -34,13 +42,17 @@ export interface DraftContext {
   rfm: DraftRfm | null; logs: DraftLog[]; buys: DraftBuy[]; chat: DraftChat[]; cdp: DraftCdp | null;
   /** ประโยคที่เคยพิมพ์กับลูกค้ารายอื่นของเจ้าของลีด (dsales_ai_draft_style) — route เติมให้ ไม่มี = [] */
   style?: string[];
+  /** dsales_ai_draft_insights — route เติมให้ อ่านไม่ได้ = ไม่มี */
+  insights?: DraftInsights | null;
 }
 /** ผลที่ AI ตอบ (ตรวจด้วย schema ที่ route) */
-export interface DraftResult { should_send: boolean; summary: string[]; draft: string; reason: string }
+export interface DraftResult { should_send: boolean; summary: string[]; offer: string; draft: string; reason: string }
 /** สิ่งที่ route ส่งกลับให้หน้าเว็บ */
 export interface DraftResponse {
   result: DraftResult; tone: DraftTone;
-  used: { chat: number; buys: number; logs: number; cdp: boolean; rfm: string | null; noOutreach: boolean; style: number };
+  /** ชั่วโมง (เวลาไทย) ที่ลูกค้าพิมพ์แชตบ่อยที่สุด — ไม่มีข้อมูลพอ = null */
+  replyHour: number | null;
+  used: { chat: number; buys: number; logs: number; cdp: boolean; rfm: string | null; noOutreach: boolean; style: number; insights: boolean };
 }
 
 export const DRAFT_SYSTEM_PROMPT = `คุณเป็นผู้ช่วยเซลล์ Direct Sale ของ MPD Group (แบรนด์ Bebeplay = สินค้าแม่และเด็ก, Hosttail = สินค้าสัตว์เลี้ยง)
@@ -48,13 +60,24 @@ export const DRAFT_SYSTEM_PROMPT = `คุณเป็นผู้ช่วย�
 ตอบเป็นภาษาไทยตามรูปแบบที่กำหนดเท่านั้น
 
 summary = 2–4 ข้อ ข้อละ 1 ประโยคสั้น ให้เซลล์เห็นภาพลูกค้า: ซื้ออะไรเป็นประจำ/ล่าสุดเมื่อไร, คุยค้างเรื่องอะไร, ลูกค้าเคยบอกความต้องการหรือข้อกังวลอะไร (ไม่มีข้อมูลด้านไหนไม่ต้องเขียนด้านนั้น)
-reason = 1 ประโยค ว่าทำไมเลือกทักด้วยประเด็นนี้ อ้างวันที่ของแชต/บิลที่ใช้
+offer = สินค้าหรือประเด็นเดียวที่ข้อความนี้เสนอ เขียนสั้น ๆ ไม่เกิน 1 บรรทัด (เช่น "ทรายแมว 10 ลิตร — ถึงรอบซื้อซ้ำ")
+reason = 1 ประโยค ว่าทำไมประเด็นนี้มีโอกาสขายได้มากที่สุดสำหรับลูกค้าคนนี้ อ้างวันที่ของแชต/บิลที่ใช้
+
+วิธีเลือกประเด็น — เลือก 1 ประเด็นที่มีโอกาสขายสูงสุด ไล่ตามลำดับนี้ ข้อแรกที่มีข้อมูลรองรับคือข้อที่ใช้:
+1. เรื่องค้างในแชต: ลูกค้าเคยถามหรือสนใจสินค้าแล้วยังไม่ได้คำตอบ ยังไม่ตัดสินใจ หรือขอให้ติดต่อกลับ
+2. ถึงรอบซื้อซ้ำ: มี "รอบซื้อ" และจำนวนวันจากซื้อล่าสุดถึงหรือเกินรอบแล้ว → ชวนเติมสินค้าที่ซื้อซ้ำเป็นประจำ
+3. สินค้าที่เข้ากับสิ่งที่ลูกค้ามี: วัยของลูก / สัตว์เลี้ยงที่ลงทะเบียน หรือของที่ใช้คู่กับสินค้าที่ซื้อหรือลงทะเบียนประกันไว้
+4. "ลูกค้าที่ซื้อคล้ายกันมักซื้อด้วย": เสนอ 1 รายการที่เข้ากับของที่ลูกค้ามี
+5. ไม่มีข้อใดเลย: ทักตาม "แนวทางของกลุ่มลูกค้า" ด้วยสินค้าล่าสุดที่ลูกค้าซื้อ
+เสนอได้เฉพาะสินค้าที่มีชื่ออยู่ในข้อมูล (ประวัติซื้อ ประกัน แชต รายการที่ลูกค้าคล้ายกันซื้อ หรือข้อความที่หัวหน้าอนุมัติ) ห้ามตั้งชื่อสินค้าเอง
 
 กติกาของ draft:
 - เขียนในนามแอดมินร้านของแบรนด์ที่ระบุ ลงท้ายแบบผู้หญิง (ค่ะ/นะคะ) เรียกลูกค้าว่า "คุณ" ตามด้วยชื่อ ถ้าชื่อดูไม่ใช่ชื่อคน ให้เรียก "คุณลูกค้า"
 - 2–4 ประโยค ยาวไม่เกิน ${DRAFT_MAX_CHARS} ตัวอักษร ไม่ใช้อีโมจิ ไม่ขึ้นบรรทัดใหม่เกิน 2 ครั้ง
 - เปิดด้วยเรื่องที่เกี่ยวกับลูกค้าคนนี้จริง ๆ จากข้อมูล (ของที่เคยซื้อ เรื่องที่เคยถามแล้วยังค้าง ลูกหรือสัตว์เลี้ยงที่ลูกค้าลงทะเบียนไว้) แล้วปิดด้วยคำถามสั้น ๆ ที่ตอบง่าย 1 ข้อ
-- ห้ามแต่งราคา ส่วนลด โปรโมชัน ของแถม โค้ด จำนวนสต็อก วันจัดส่ง หรือคุณสมบัติสินค้าที่ไม่มีในข้อมูล ถ้าจะพูดถึงโปรให้ใส่ ${PROMO_SLOT} ไว้ตรงนั้น 1 ครั้ง (เซลล์จะเติมเอง)
+- ห้ามแต่งราคา ส่วนลด โปรโมชัน ของแถม โค้ด จำนวนสต็อก วันจัดส่ง หรือคุณสมบัติสินค้าที่ไม่มีในข้อมูล
+- โปร: ถ้า "ข้อความที่หัวหน้าอนุมัติ" มีโปรที่ตรงกับสินค้าที่เสนอ ใช้รายละเอียดโปรจากข้อความนั้นได้ตามตัวอักษร (ไม่ลอกทั้งข้อความ และไม่คงตัวแปรในวงเล็บปีกกาไว้) ถ้าไม่มีโปรที่ตรง ให้ใส่ ${PROMO_SLOT} ไว้ตรงนั้น 1 ครั้ง (เซลล์จะเติมเอง)
+- อย่าซ้ำกับ "ข้อความที่ระบบส่งไปแล้ว": ถ้าเคยส่งประเด็นเดียวกันแล้วลูกค้าไม่ตอบ ให้เปลี่ยนประเด็นหรือเปลี่ยนมุม
 - ห้ามเอ่ยสิ่งที่ทำให้ลูกค้ารู้สึกถูกติดตาม: แต้มสะสม ยอดซื้อรวม จำนวนวันที่ไม่ได้ซื้อ ชื่อกลุ่มลูกค้า วันเกิดเต็ม ๆ เบอร์โทร
 - ชื่อเล่นของลูก / ชื่อสัตว์เลี้ยง ใช้ได้อย่างเป็นธรรมชาติไม่เกิน 1 ครั้ง อายุลูกใช้เลือกสินค้าที่เหมาะกับวัยเท่านั้น ไม่ต้องบอกอายุในข้อความ
 - "แนวทางของกลุ่มลูกค้า" เป็นทิศทางให้เลือกประเด็น ไม่ใช่ข้อความที่ต้องลอก
@@ -105,6 +128,23 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
   } else {
     lines.push('ข้อมูลสมาชิก: ไม่ได้สมัครสมาชิก');
   }
+  const x = c.insights;
+  if (x) {
+    if (x.cycleDays != null && x.daysSinceLast != null) {
+      lines.push(`รอบซื้อ: ซื้อห่างกันประมาณทุก ${x.cycleDays} วัน · ซื้อล่าสุด ${x.daysSinceLast} วันก่อน (${x.daysSinceLast >= x.cycleDays ? 'ถึงรอบแล้ว' : 'ยังไม่ถึงรอบ'})`);
+    }
+    if (x.repeat.length) lines.push(`สินค้าที่ซื้อซ้ำ: ${x.repeat.map((r) => `${r.product} (${r.times} ครั้ง ล่าสุด ${r.last ?? '-'})`).join(' · ')}`);
+    if (x.warranties.length) lines.push(`สินค้าที่ลงทะเบียนประกันไว้: ${x.warranties.map((w) => `${w.product} (ซื้อ ${w.purchasedOn ?? '-'})`).join(' · ')}`);
+    if (x.alsoBought.length) lines.push(`ลูกค้าที่ซื้อคล้ายกันมักซื้อด้วย: ${x.alsoBought.map((a) => a.product).join(' · ')}`);
+    if (x.sent.length) {
+      lines.push('ข้อความที่ระบบส่งไปแล้ว (ใหม่→เก่า):');
+      for (const m of x.sent) lines.push(`- ${m.at} ${maskDigits(m.text)}`);
+    }
+    if (x.approved.length) {
+      lines.push('ข้อความที่หัวหน้าอนุมัติ (template ที่เปิดใช้ — แหล่งเดียวของโปรที่ใช้ได้):');
+      for (const t of x.approved) lines.push(`- ${t.name}: ${t.body}`);
+    }
+  }
   const style = (c.style ?? []).map((t) => maskDigits(t.trim())).filter(Boolean).slice(0, STYLE_MAX);
   if (style.length) {
     lines.push('ตัวอย่างสำนวนของเซลล์ (พิมพ์กับลูกค้ารายอื่น — ใช้เลียนวิธีพูดเท่านั้น):');
@@ -136,10 +176,11 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
  */
 export function guardDraft(c: Pick<DraftContext, 'rfm'>, r: DraftResult): DraftResult {
   const summary = r.summary.map((s) => s.trim()).filter(Boolean).slice(0, 4);
-  if (c.rfm?.noOutreach) return { should_send: false, summary, draft: '', reason: `กลุ่มลูกค้า ${c.rfm.key ?? ''} ตั้งไว้ว่าไม่ส่งข้อความ`.replace('  ', ' ') };
+  const offer = (r.offer ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (c.rfm?.noOutreach) return { should_send: false, summary, offer: '', draft: '', reason: `กลุ่มลูกค้า ${c.rfm.key ?? ''} ตั้งไว้ว่าไม่ส่งข้อความ`.replace('  ', ' ') };
   const draft = r.draft.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, DRAFT_MAX_CHARS * 2);
-  if (!r.should_send || !draft) return { should_send: false, summary, draft: '', reason: r.reason.trim() || 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' };
-  return { should_send: true, summary, draft, reason: r.reason.trim() };
+  if (!r.should_send || !draft) return { should_send: false, summary, offer: '', draft: '', reason: r.reason.trim() || 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' };
+  return { should_send: true, summary, offer, draft, reason: r.reason.trim() };
 }
 
 /** ช่อง [ ... ] ที่ยังไม่ได้เติมในข้อความ (เช่น [โปรปัจจุบัน]) — ต้องเติมหรือลบก่อนส่ง */
@@ -153,7 +194,18 @@ export function usedText(u: DraftResponse['used']): string {
     u.logs ? `บันทึก ${u.logs} รายการ` : '',
     u.cdp ? 'ข้อมูลสมาชิก' : '',
     u.rfm ? `กลุ่ม ${u.rfm}` : '',
+    u.insights ? 'รอบซื้อ/สินค้าที่เกี่ยวข้อง' : '',
     u.style ? `สำนวนเซลล์ ${u.style} ประโยค` : '',
   ].filter(Boolean);
   return `AI อ่านจาก: ${parts.join(' · ')}`;
 }
+
+/** "ลูกค้ามักตอบแชตช่วง 20:00–22:00" จากชั่วโมงที่ลูกค้าพิมพ์บ่อยที่สุด (ช่วง 2 ชั่วโมง) · ไม่มีข้อมูล = '' */
+export function replyWindowText(hour: number | null | undefined): string {
+  if (hour == null || !Number.isInteger(hour) || hour < 0 || hour > 23) return '';
+  const hh = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
+  return `ลูกค้ามักตอบแชตช่วง ${hh(hour)}–${hh(hour + 2)}`;
+}
+/** insights ที่มีข้อมูลเชิงขายจริง (ไม่นับ template/เพศ) — ใช้กับบรรทัด "AI อ่านจาก" */
+export const hasInsights = (x: DraftInsights | null | undefined): boolean =>
+  !!x && (x.cycleDays != null || x.repeat.length > 0 || x.alsoBought.length > 0 || x.warranties.length > 0);
