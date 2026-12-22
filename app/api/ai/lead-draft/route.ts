@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
-import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, hasInsights, isDraftTone, type DraftContext, type DraftInsights, type DraftResponse } from '@/lib/domain/aiDraft';
+import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, hasInsights, isDraftTone, threadDays, type DraftContext, type DraftInsights, type DraftResponse } from '@/lib/domain/aiDraft';
 import { AI_MODEL } from '@/lib/domain/aiStatus';
 import { ageMonths, briefCount, productBrief } from '@/lib/domain/productCatalog';
 import { applyStockToBrief, stockLines, stockNote, stockOf, type StockRow, type StockSummary } from '@/lib/domain/stock';
@@ -115,7 +115,7 @@ export async function POST(req: Request) {
       if (saved.error) return json(STATUS[saved.error.message] ?? 400, saved.error.message);
     }
     const out: DraftResponse = {
-      result, tone, replyHour: c.insights?.replyHour ?? null, stock: stockLines(stockSummary),
+      result, tone, threadDays: threadDays(c.chat, c.today), replyHour: c.insights?.replyHour ?? null, stock: stockLines(stockSummary),
       used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights), catalog: briefCount(c.products) },
     };
     return Response.json(out, { headers: { 'cache-control': 'no-store' } });

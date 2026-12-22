@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, hasInsights, openSlots, PROMO_SLOT, replyWindowText, STYLE_MAX, usedText, type DraftInsights, type DraftContext } from './aiDraft';
+import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, hasInsights, openSlots, threadDays, threadStage, threadText, THREAD_FRESH_DAYS, THREAD_OLD_DAYS, PROMO_SLOT, replyWindowText, STYLE_MAX, usedText, type DraftInsights, type DraftContext } from './aiDraft';
 
 const ctx = (over: Partial<DraftContext> = {}): DraftContext => ({
   id: 'L1', name: 'ขวัญใจ ศรีสุข', chatName: 'Kwanjai S.', brand: 'hosttail', status: 'callback', callback: '2026-11-03', interest: 'ทรายแมว',
@@ -99,6 +99,25 @@ describe('AI draft message', () => {
     expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเอาตัวเลขของเรื่องอื่นมาตอบแทน');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ให้ข้อมูลที่เกี่ยวข้องซึ่งมีอยู่ทันที');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเขียนว่า "กำลังสอบถามทีม"');
+  });
+  it('thread age: days since the customer last wrote, its stage, the prompt line and the popup line', () => {
+    const chat = [{ at: '2026-09-01 10:00', who: 'ลูกค้า' }, { at: '2026-10-12 20:11', who: 'ลูกค้า' }, { at: '2026-11-01 09:00', who: 'แอดมิน' }];
+    expect(threadDays(chat, '2026-11-04')).toBe(23);
+    expect(threadDays(chat, '2026-10-12')).toBe(0);
+    expect(threadDays([{ at: '2026-11-01 09:00', who: 'แอดมิน' }], '2026-11-04')).toBeNull();
+    expect(threadDays([{ at: '2026-12-30 23:50', who: 'ลูกค้า' }], '2027-01-02')).toBe(3);
+    expect([0, THREAD_FRESH_DAYS, THREAD_FRESH_DAYS + 1, THREAD_OLD_DAYS, THREAD_OLD_DAYS + 1, 60].map(threadStage)).toEqual(['fresh', 'fresh', 'mid', 'mid', 'old', 'old']);
+    expect(threadStage(null)).toBeNull();
+    expect(buildDraftPrompt(ctx(), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 23 วันก่อน (ช่วงกลาง)\nแชต เก่า→ใหม่:');
+    expect(buildDraftPrompt(ctx({ today: '2026-12-11' }), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 60 วันก่อน (ช่วงเก่า)');
+    expect(buildDraftPrompt(ctx({ today: '2026-10-14' }), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 2 วันก่อน (ช่วงใหม่)');
+    expect(buildDraftPrompt(ctx({ chat: [] }), 'friendly')).not.toContain('ลูกค้าพิมพ์ล่าสุด');
+    expect(threadText(5)).toBe('');
+    expect(threadText(null)).toBe('');
+    expect(threadText(23)).toBe('ลูกค้าพิมพ์ล่าสุด 23 วันก่อน — AI ขอโทษสั้น ๆ แล้วตอบเรื่องที่ค้าง');
+    expect(threadText(60)).toContain('นานเกิน 45 วัน');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ช่วงเก่า (เกิน 45 วัน)');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามแตะเรื่องเดิม');
   });
   it('replyWindowText gives a two-hour window and wraps past midnight', () => {
     expect(replyWindowText(20)).toBe('ลูกค้ามักตอบแชตช่วง 20:00–22:00');

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CloseButton } from '@/components/ui/CloseButton';
 import { runAiDraft } from '@/lib/api/ai';
-import { DRAFT_TONES, openSlots, replyWindowText, usedText, type DraftResponse, type DraftTone } from '@/lib/domain/aiDraft';
+import { DRAFT_TONES, openSlots, replyWindowText, threadText, usedText, type DraftResponse, type DraftTone } from '@/lib/domain/aiDraft';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 import { CustomerModal } from './CustomerModal';
 
@@ -88,6 +88,7 @@ export function AiDraftModal({ id }: { id: string }) {
                 {res.result.need ? <div className="warn" id="ad-need">ต้องเช็กก่อนส่ง: {res.result.need}</div> : null}
                 {slots.length ? <div className="warn" id="ad-slots">ยังมีช่อง {slots.join(' ')} ที่ต้องเติมหรือลบก่อนส่ง — AI ไม่แต่งราคาและโปรเอง</div> : null}
                 {res.result.reason ? <p className="help" id="ad-reason">เหตุผล: {res.result.reason}</p> : null}
+                {threadText(res.threadDays) ? <p className="help" id="ad-thread">{threadText(res.threadDays)}</p> : null}
                 {replyWindowText(res.replyHour) ? <p className="help" id="ad-time">{replyWindowText(res.replyHour)} — ส่งช่วงนี้มีโอกาสได้คำตอบมากกว่า</p> : null}
               </>
             ) : (
