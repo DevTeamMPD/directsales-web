@@ -4,13 +4,15 @@ import { z } from 'zod';
 import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, hasInsights, isDraftTone, type DraftContext, type DraftInsights, type DraftResponse } from '@/lib/domain/aiDraft';
 import { AI_MODEL } from '@/lib/domain/aiStatus';
 import { ageMonths, briefCount, productBrief } from '@/lib/domain/productCatalog';
+import { applyStockToBrief, stockLines, stockNote, stockOf, type StockRow, type StockSummary } from '@/lib/domain/stock';
 import { CATALOG } from '@/lib/server/catalog';
+import { stockIndexFor } from '@/lib/server/stockCache';
 import { createClient } from '@/lib/supabase/server';
 
 /**
  * POST /api/ai/lead-draft  { leadId: string, tone?: 'friendly' | 'polite' | 'short' }
  * เซลล์ = ลีดของตัวเอง, หัวหน้า = ทุกลีด (ตรวจใน dsales_ai_draft_context พร้อมเพดานต่อวัน)
- * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP + ตัวอย่างสำนวนของเซลล์ (dsales_ai_draft_style) + ข้อมูลเชิงขาย (dsales_ai_draft_insights) → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
+ * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP + ตัวอย่างสำนวนของเซลล์ (dsales_ai_draft_style) + ข้อมูลเชิงขาย (dsales_ai_draft_insights) + แคตตาล็อกสินค้า + สต็อก (dsales_ai_stock) → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
  * ไม่ส่งข้อความและไม่เปลี่ยนลีด — บันทึกเฉพาะประวัติร่าง (dsales_ai_draft_save) เมื่อ AI ร่างให้
  * key อ่านจาก ANTHROPIC_API_KEY ฝั่ง server เท่านั้น
  */
@@ -58,6 +60,35 @@ export async function POST(req: Request) {
     alsoBought: (c.insights?.alsoBought ?? []).map((a) => a.product),
     childMonths: (c.cdp?.children ?? []).filter((k) => !k.due).map((k) => ageMonths(k.birth, c.today)).filter((m): m is number => m != null),
   });
+  // สต็อก (dsales_ai_stock, cache 10 นาที): ตัดของที่หมดออกจากสิ่งที่ AI เสนอได้ + ดันของค้างสต็อก · อ่านไม่ได้ = ร่างต่อโดยไม่ใช้สต็อก
+  const brandCatalog = CATALOG.filter((p) => p.brand === c.brand);
+  const stockIdx = await stockIndexFor(c.brand, CATALOG, async () => {
+    const r = await db.rpc('dsales_ai_stock', { p_brand: c.brand });
+    const rows = (r.data as { rows?: unknown } | null)?.rows;
+    return r.error || !Array.isArray(rows) ? null : (rows as StockRow[]);
+  });
+  let stockSummary: StockSummary | null = null;
+  if (stockIdx) {
+    if (c.insights) {
+      const gone = c.insights.alsoBought.filter((a) => stockOf(a.product, stockIdx, brandCatalog)?.state === 'out').map((a) => a.product);
+      c.insights.alsoBought = c.insights.alsoBought.filter((a) => !gone.includes(a.product));
+      c.insights.repeat = c.insights.repeat.map((r) => {
+        const st = stockOf(r.product, stockIdx, brandCatalog);
+        return st?.state === 'out' ? { ...r, stock: 'ของหมดสต็อก — ห้ามชวนซื้อซ้ำตัวนี้' } : stockNote(st) ? { ...r, stock: stockNote(st) } : r;
+      });
+      c.products = productBrief(CATALOG, c.brand, {
+        bought: [...c.buys.map((b) => b.product), ...c.insights.repeat.map((r) => r.product), ...c.insights.warranties.map((w) => w.product)],
+        alsoBought: c.insights.alsoBought.map((a) => a.product),
+        childMonths: (c.cdp?.children ?? []).filter((k) => !k.due).map((k) => ageMonths(k.birth, c.today)).filter((m): m is number => m != null),
+      });
+      stockSummary = { removed: gone, low: [], push: [] };
+    }
+    const applied = applyStockToBrief(c.products, stockIdx, brandCatalog);
+    c.products = applied.brief;
+    stockSummary = {
+      removed: Array.from(new Set([...(stockSummary?.removed ?? []), ...applied.summary.removed])), low: applied.summary.low, push: applied.summary.push,
+    };
+  }
   c.style = Array.isArray(styleRes.data) ? (styleRes.data as unknown[]).filter((x): x is string => typeof x === 'string') : [];
 
   try {
@@ -79,7 +110,7 @@ export async function POST(req: Request) {
       if (saved.error) return json(STATUS[saved.error.message] ?? 400, saved.error.message);
     }
     const out: DraftResponse = {
-      result, tone, replyHour: c.insights?.replyHour ?? null,
+      result, tone, replyHour: c.insights?.replyHour ?? null, stock: stockLines(stockSummary),
       used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights), catalog: briefCount(c.products) },
     };
     return Response.json(out, { headers: { 'cache-control': 'no-store' } });

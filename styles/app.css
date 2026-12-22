@@ -299,6 +299,7 @@ th.r, td.r { text-align: right; }
 .ai-draft-sum ul { margin: 4px 0 0; padding-left: 18px; }
 .ai-draft .textarea { min-height: 150px; }
 .ai-draft-offer { background: var(--ok-soft); color: var(--fg); border-radius: 12px; padding: 8px 14px; font-size: 14px; }
+.ai-draft-stock { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 8px 14px; font-size: 13px; }
 .ai-draft-offer b { color: var(--ok); margin-right: 6px; }
 .feed-body { min-width: 0; flex: 1; font-size: 13.5px; }
 

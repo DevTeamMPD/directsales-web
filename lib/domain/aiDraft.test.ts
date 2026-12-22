@@ -60,7 +60,7 @@ describe('AI draft message', () => {
   it('buildDraftPrompt adds sales insights: cycle, repeat items, warranties, co-purchases, sent messages and approved templates', () => {
     const insights: DraftInsights = {
       cycleDays: 40, daysSinceLast: 47, gender: 'female', replyHour: 20,
-      repeat: [{ product: 'ทรายแมว 10 ลิตร', times: 4, last: '2026-09-18' }],
+      repeat: [{ product: 'ทรายแมว 10 ลิตร', times: 4, last: '2026-09-18' }, { product: 'ที่ลับเล็บ', times: 2, last: '2026-08-01', stock: 'ของหมดสต็อก — ห้ามชวนซื้อซ้ำตัวนี้' }],
       alsoBought: [{ product: 'ที่ตักทราย', buyers: 12 }, { product: 'ห้องน้ำแมวทรงโดม', buyers: 7 }],
       warranties: [{ product: 'คอนโดแมว รุ่น Mori', purchasedOn: '2026-01-05', expiresOn: '2027-01-05' }],
       sent: [{ at: '2026-10-28 10:00', text: 'สวัสดีค่ะ โทร 0812345678' }],
@@ -68,7 +68,8 @@ describe('AI draft message', () => {
     };
     const p = buildDraftPrompt(ctx({ insights }), 'friendly');
     expect(p).toContain('รอบซื้อ: ซื้อห่างกันประมาณทุก 40 วัน · ซื้อล่าสุด 47 วันก่อน (ถึงรอบแล้ว)');
-    expect(p).toContain('สินค้าที่ซื้อซ้ำ: ทรายแมว 10 ลิตร (4 ครั้ง ล่าสุด 2026-09-18)');
+    expect(p).toContain('สินค้าที่ซื้อซ้ำ: ทรายแมว 10 ลิตร (4 ครั้ง ล่าสุด 2026-09-18) · ที่ลับเล็บ (2 ครั้ง ล่าสุด 2026-08-01) [ของหมดสต็อก — ห้ามชวนซื้อซ้ำตัวนี้]');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเขียนเรื่องจำนวนสต็อก');
     expect(p).toContain('สินค้าที่ลงทะเบียนประกันไว้: คอนโดแมว รุ่น Mori (ซื้อ 2026-01-05)');
     expect(p).toContain('ลูกค้าที่ซื้อคล้ายกันมักซื้อด้วย: ที่ตักทราย · ห้องน้ำแมวทรงโดม');
     expect(p).toContain('ข้อความที่ระบบส่งไปแล้ว (ใหม่→เก่า):\n- 2026-10-28 10:00 สวัสดีค่ะ โทร [ตัวเลข]');

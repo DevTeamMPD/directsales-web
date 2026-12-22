@@ -92,6 +92,7 @@ export function AiDraftModal({ id }: { id: string }) {
             ) : (
               <div className="warn" id="ad-nosend">AI ไม่แนะนำให้ส่งข้อความตอนนี้: {res.result.reason}</div>
             )}
+            {res.stock?.length ? <div className="ai-draft-stock" id="ad-stock">{res.stock.map((t) => <div key={t}>{t}</div>)}</div> : null}
             <p className="help" id="ad-used">{usedText(res.used)}</p>
           </>
         ) : null}

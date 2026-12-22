@@ -28,7 +28,7 @@ export interface DraftRfm {
 export interface DraftChild { nickname: string; birth: string | null; due: boolean; gender: string | null }
 export interface DraftPet { name: string; species: string | null; breed: string | null; birth: string | null; weightKg: number | null }
 export interface DraftCdp { memberSince: string | null; points: number; lineFollowed: boolean; birthMonth: number | null; children: DraftChild[]; pets: DraftPet[] }
-export interface DraftRepeat { product: string; times: number; last: string | null }
+export interface DraftRepeat { product: string; times: number; last: string | null; /** หมายเหตุสต็อกจาก route (เช่น ของหมด) */ stock?: string }
 export interface DraftAlso { product: string; buyers: number }
 export interface DraftWarranty { product: string; purchasedOn: string | null; expiresOn: string | null }
 /** ผลของ dsales_ai_draft_insights: ข้อมูลเชิงขายจากประวัติซื้อ ประกัน แชต คิวส่ง และ template ที่เปิดใช้ */
@@ -55,6 +55,8 @@ export interface DraftResponse {
   result: DraftResult; tone: DraftTone;
   /** ชั่วโมง (เวลาไทย) ที่ลูกค้าพิมพ์แชตบ่อยที่สุด — ไม่มีข้อมูลพอ = null */
   replyHour: number | null;
+  /** บรรทัดเรื่องสต็อกให้เซลล์เห็น (stockLines) */
+  stock: string[];
   used: { chat: number; buys: number; logs: number; cdp: boolean; rfm: string | null; noOutreach: boolean; style: number; insights: boolean; catalog: number };
 }
 
@@ -73,6 +75,7 @@ reason = 1 ประโยค ว่าทำไมประเด็นนี�
 4. "ลูกค้าที่ซื้อคล้ายกันมักซื้อด้วย": เสนอ 1 รายการที่เข้ากับของที่ลูกค้ามี
 5. ไม่มีข้อใดเลย: ทักตาม "แนวทางของกลุ่มลูกค้า" ด้วยสินค้าล่าสุดที่ลูกค้าซื้อ
 เสนอได้เฉพาะสินค้าที่มีชื่ออยู่ในข้อมูล (ประวัติซื้อ ประกัน แชต แคตตาล็อกสินค้า รายการที่ลูกค้าคล้ายกันซื้อ หรือข้อความที่หัวหน้าอนุมัติ) ห้ามตั้งชื่อสินค้าเอง
+สต็อก: สินค้าที่มีหมายเหตุ "ของหมดสต็อก" ห้ามเสนอและห้ามชวนซื้อซ้ำ ให้เลือกประเด็น/สินค้าอื่น · ถ้ามีหลายตัวเลือกที่เหมาะกับลูกค้าพอกัน ให้เลือกตัวที่มีหมายเหตุ "มีของพร้อมส่งจำนวนมาก" · ห้ามเขียนเรื่องจำนวนสต็อก ของใกล้หมด หรือของเหลือน้อยในข้อความถึงลูกค้า
 "แคตตาล็อกสินค้า" คือข้อมูลจริงของแบรนด์: ใช้จุดเด่นจากคำอธิบายได้ 1 ข้อที่ตรงกับลูกค้าคนนี้ (ไม่ลอกยาว) · "วัยที่เหมาะ" ต้องเคารพเสมอ ห้ามเสนอสินค้าที่ไม่เหมาะกับวัยของลูกตอนนี้ · สินค้าที่มีหมายเหตุว่าลูกโตเกินช่วงวัยแล้ว ไม่ต้องชวนซื้อซ้ำ ให้เสนอสินค้าในหมวด "เหมาะกับวัยของลูกตอนนี้" แทน · สินค้าสัตว์เลี้ยงที่ระบุว่าเหมาะกับสัตว์สูงวัย/ลูกสัตว์ ให้ดูอายุสัตว์เลี้ยงที่ลงทะเบียนประกอบ
 
 กติกาของ draft:
@@ -137,7 +140,7 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
     if (x.cycleDays != null && x.daysSinceLast != null) {
       lines.push(`รอบซื้อ: ซื้อห่างกันประมาณทุก ${x.cycleDays} วัน · ซื้อล่าสุด ${x.daysSinceLast} วันก่อน (${x.daysSinceLast >= x.cycleDays ? 'ถึงรอบแล้ว' : 'ยังไม่ถึงรอบ'})`);
     }
-    if (x.repeat.length) lines.push(`สินค้าที่ซื้อซ้ำ: ${x.repeat.map((r) => `${r.product} (${r.times} ครั้ง ล่าสุด ${r.last ?? '-'})`).join(' · ')}`);
+    if (x.repeat.length) lines.push(`สินค้าที่ซื้อซ้ำ: ${x.repeat.map((r) => `${r.product} (${r.times} ครั้ง ล่าสุด ${r.last ?? '-'})${r.stock ? ` [${r.stock}]` : ''}`).join(' · ')}`);
     if (x.warranties.length) lines.push(`สินค้าที่ลงทะเบียนประกันไว้: ${x.warranties.map((w) => `${w.product} (ซื้อ ${w.purchasedOn ?? '-'})`).join(' · ')}`);
     if (x.alsoBought.length) lines.push(`ลูกค้าที่ซื้อคล้ายกันมักซื้อด้วย: ${x.alsoBought.map((a) => a.product).join(' · ')}`);
     if (x.sent.length) {
