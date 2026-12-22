@@ -41,6 +41,8 @@ export const ERROR_TEXT: Readonly<Record<string, string>> = {
   // วิเคราะห์สถานะด้วย AI
   ai_not_configured: 'ยังไม่ได้ตั้งค่า AI (ANTHROPIC_API_KEY) บนเซิร์ฟเวอร์',
   ai_daily_limit: 'วิเคราะห์ด้วย AI ครบเพดานของวันนี้แล้ว ลองใหม่พรุ่งนี้ (หรือให้ dev ปรับ ai_daily_limit)',
+  ai_draft_daily_limit: 'AI ร่างข้อความครบเพดานของวันนี้แล้ว ลองใหม่พรุ่งนี้ (หรือให้ dev ปรับ ai_draft_daily_limit)',
+  ai_error: 'AI ตอบไม่สำเร็จ ลองใหม่อีกครั้ง',
   ai_nothing_to_undo: 'ไม่มีผล AI ให้ย้อนกลับ (สถานะถูกเปลี่ยนไปแล้ว หรือย้อนกลับไปแล้ว)',
   invalid_input: 'ข้อมูลที่ส่งไม่ถูกต้อง',
   // ลูกค้าใหม่ (dsales_new_leads_list / _counts)

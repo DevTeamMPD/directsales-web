@@ -16,6 +16,7 @@ import { repName, total } from '@/lib/domain/leads';
 import { baht, fmtDate, fmtDT } from '@/lib/format';
 import { channelsOf } from '@/lib/jst';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
+import { AiDraftModal } from './AiDraftModal';
 import { ChatCheckBody } from './ChatCheckBody';
 import { LogModal } from './LogModal';
 
@@ -28,7 +29,9 @@ export function CustomerModal({ id }: { id: string }) {
 }
 
 function CustomerDetail({ lead: l }: { lead: Lead }) {
-  const { live, reps } = useAppState();
+  const { live, reps, meId, isAdmin } = useAppState();
+  // AI ร่างข้อความ: ล็อกอินจริงเท่านั้น · เซลล์ = ลีดของตัวเอง, หัวหน้า = ทุกลีด (ตรงกับ dsales_ai_draft_context)
+  const canDraft = live && (isAdmin || l.owner === meId);
   const { openModal, patchLead, toast } = useActions();
   const openJst = useJst();
   const [tab, setTab] = useState<Tab>('buy');
@@ -172,6 +175,7 @@ function CustomerDetail({ lead: l }: { lead: Lead }) {
         )}
       </div>
       <div className="modal-f">
+        {canDraft ? <button type="button" className="btn" id="ai-draft" onClick={() => openModal(<AiDraftModal id={l.id} />)}>AI ร่างข้อความ</button> : null}
         <button className="btn primary" data-log={logType} onClick={() => openModal(<LogModal id={l.id} type={logType} />, 'sm')}>
           {l.noCall ? 'บันทึกแชต' : 'บันทึก'}
         </button>

@@ -293,6 +293,11 @@ th.r, td.r { text-align: right; }
 .tag.ai-tag { background: var(--accent-soft); color: var(--accent); font-weight: 600; cursor: help; }
 .tag.ai-tag.warn { background: var(--warn-soft); color: var(--warn); }
 .ai-row .ai-flag { color: var(--warn); }
+.ai-draft { display: flex; flex-direction: column; gap: 12px; }
+.ai-draft-sum { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.ai-draft-sum b { color: var(--accent-strong); }
+.ai-draft-sum ul { margin: 4px 0 0; padding-left: 18px; }
+.ai-draft .textarea { min-height: 150px; }
 .feed-body { min-width: 0; flex: 1; font-size: 13.5px; }
 
 /* ---------- settings ---------- */

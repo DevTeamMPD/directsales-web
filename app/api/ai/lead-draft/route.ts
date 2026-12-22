@@ -1,0 +1,74 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { z } from 'zod';
+import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, type DraftContext, type DraftResponse } from '@/lib/domain/aiDraft';
+import { AI_MODEL } from '@/lib/domain/aiStatus';
+import { createClient } from '@/lib/supabase/server';
+
+/**
+ * POST /api/ai/lead-draft  { leadId: string, tone?: 'friendly' | 'polite' | 'short' }
+ * เซลล์ = ลีดของตัวเอง, หัวหน้า = ทุกลีด (ตรวจใน dsales_ai_draft_context พร้อมเพดานต่อวัน)
+ * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
+ * ไม่ส่งข้อความและไม่เปลี่ยนลีด — บันทึกเฉพาะประวัติร่าง (dsales_ai_draft_save) เมื่อ AI ร่างให้
+ * key อ่านจาก ANTHROPIC_API_KEY ฝั่ง server เท่านั้น
+ */
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+const Result = z.object({
+  should_send: z.boolean(),
+  summary: z.array(z.string()),
+  draft: z.string(),
+  reason: z.string(),
+});
+
+const json = (status: number, error: string) => Response.json({ error }, { status });
+const STATUS: Readonly<Record<string, number>> = { forbidden: 403, not_found: 404, ai_draft_daily_limit: 429, not_member: 403 };
+
+export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) return json(503, 'ai_not_configured');
+  let body: { leadId?: unknown; tone?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json(400, 'invalid_input');
+  }
+  if (typeof body.leadId !== 'string' || !body.leadId) return json(400, 'invalid_input');
+  const tone = isDraftTone(body.tone) ? body.tone : 'friendly';
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return json(401, 'not_authenticated');
+  const db = supabase.schema('dsales');
+
+  const ctxRes = await db.rpc('dsales_ai_draft_context', { p_lead: body.leadId });
+  if (ctxRes.error) return json(STATUS[ctxRes.error.message] ?? 400, ctxRes.error.message);
+  const c = ctxRes.data as DraftContext;
+
+  try {
+    const res = await new Anthropic().messages.parse({
+      model: AI_MODEL,
+      max_tokens: 4000,
+      system: DRAFT_SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: buildDraftPrompt(c, tone) }],
+      output_config: { effort: 'low', format: zodOutputFormat(Result) },
+    });
+    const r = res.parsed_output;
+    if (res.stop_reason === 'refusal' || !r) return json(502, 'ai_error');
+    const result = guardDraft(c, r);
+    if (result.should_send) {
+      const saved = await db.rpc('dsales_ai_draft_save', {
+        p_lead: c.id, p_result: { ...result, tone },
+        p_usage: { model: AI_MODEL, input_tokens: res.usage.input_tokens, output_tokens: res.usage.output_tokens },
+      });
+      if (saved.error) return json(STATUS[saved.error.message] ?? 400, saved.error.message);
+    }
+    const out: DraftResponse = {
+      result, tone,
+      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach },
+    };
+    return Response.json(out, { headers: { 'cache-control': 'no-store' } });
+  } catch (e) {
+    return json(502, e instanceof Anthropic.APIError ? `api_${e.status ?? 'error'}` : 'ai_error');
+  }
+}

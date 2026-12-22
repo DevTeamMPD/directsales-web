@@ -1,3 +1,4 @@
+import type { DraftResponse, DraftTone } from '@/lib/domain/aiDraft';
 import type { AiClosed, AiResult } from '@/lib/domain/aiStatus';
 import { RpcError } from './errors';
 
@@ -39,4 +40,21 @@ export async function runAiStatus(leadIds: string[], force: boolean, onLine: (l:
     }
     if (done) break;
   }
+}
+
+/** AI ร่างข้อความของลีด 1 ราย (POST /api/ai/lead-draft) · HTTP error → RpcError ข้อความไทย */
+export async function runAiDraft(leadId: string, tone: DraftTone): Promise<DraftResponse> {
+  let res: Response;
+  try {
+    res = await fetch('/api/ai/lead-draft', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ leadId, tone }),
+    });
+  } catch (e) {
+    throw new RpcError(e instanceof Error ? e.message : 'fetch failed');
+  }
+  // session หมด: middleware พาไป /login (ได้ HTML แทน JSON)
+  if (!(res.headers.get('content-type') ?? '').includes('json')) throw new RpcError('not_authenticated', { status: 401 });
+  const j = (await res.json().catch(() => null)) as (DraftResponse & { error?: string }) | null;
+  if (!res.ok || !j || j.error) throw new RpcError(j?.error ?? `http_${res.status}`, { status: res.status });
+  return j;
 }
