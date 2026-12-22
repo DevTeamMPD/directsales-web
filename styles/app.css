@@ -299,6 +299,18 @@ th.r, td.r { text-align: right; }
 .ai-draft-sum ul { margin: 4px 0 0; padding-left: 18px; }
 .ai-draft .textarea { min-height: 150px; }
 .ai-draft-offer { background: var(--ok-soft); color: var(--fg); border-radius: 12px; padding: 8px 14px; font-size: 14px; }
+.adb { display: flex; flex-direction: column; gap: 10px; }
+.adb-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 14px; align-items: start; }
+.adb-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; max-height: 60vh; overflow-y: auto; }
+.adb-row { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--divider); background: var(--surface); color: var(--fg); cursor: pointer; font: inherit; min-height: var(--tap); }
+.adb-row:last-child { border-bottom: 0; }
+.adb-row.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.adb-row-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.adb-row-h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adb-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adb-detail { min-width: 0; }
+.adb-detail-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 16px; }
+.adb-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ai-draft-stock { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 8px 14px; font-size: 13px; }
 .ai-draft-offer b { color: var(--ok); margin-right: 6px; }
 .feed-body { min-width: 0; flex: 1; font-size: 13.5px; }
@@ -399,6 +411,7 @@ th.r, td.r { text-align: right; }
   overflow-y: auto; box-shadow: var(--shadow); display: flex; flex-direction: column;
 }
 .modal.sm { width: min(520px, 100%); }
+.modal.lg { width: min(1040px, 100%); }
 .modal-h { display: flex; align-items: center; gap: 10px; padding: 18px 20px 10px; flex-wrap: wrap; }
 .modal-h h3 { margin: 0; font-size: 18px; font-weight: 700; }
 .modal-h .icon-btn { margin-left: auto; }
@@ -798,6 +811,8 @@ tr.total td { border-top: 2px solid var(--border); background: var(--surface-2);
   .modal-root { place-items: end center; padding: 0; }
   /* /templates: แผงแก้ไขเป็น bottom sheet (เปิดเมื่อแตะการ์ด / สร้าง) */
   .tpl-grid { grid-template-columns: 1fr; }
+  .adb-grid { grid-template-columns: 1fr; }
+  .adb-list { max-height: 30vh; }
   .tpl-head .seg, .tpl-head #tpl-new, .tpl-kinds { width: 100%; }
   .tpl-kinds button { flex: 1; }
   .tpl-page:not(.editing) .tpl-editor { display: none; }

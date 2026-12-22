@@ -2,6 +2,7 @@
 
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SelectionBar } from '@/components/campaigns/SelectionBar';
+import { AiDraftBatchModal } from '@/components/modals/AiDraftBatchModal';
 import { AiStatusModal } from '@/components/modals/AiStatusModal';
 import { useOutreachMax } from '@/components/campaigns/useOutreachMax';
 import { CallButton, ContactBar, CopyNameButton, type OpenJst } from '@/components/leads/ContactBar';
@@ -111,10 +112,17 @@ export function LeadTable({ list, opts = {} }: { list: Lead[]; opts?: TableOpts 
       </div>
       {selectable ? (
         <SelectionBar count={sel.size} max={max} onClear={() => setSel(new Set())} onSend={openSend}
-          extra={isAdmin && live ? (
-            <button className="btn" id="sel-ai" onClick={() => openModal(<AiStatusModal leads={leads.filter((l) => sel.has(l.phone))} scopeText="ลีดที่ติ๊กไว้" />)}>
-              <span className="lbl-long">วิเคราะห์สถานะ (AI)</span><span className="lbl-short">AI</span>
-            </button>
+          extra={live ? (
+            <>
+              {isAdmin ? (
+                <button className="btn" id="sel-ai" onClick={() => openModal(<AiStatusModal leads={leads.filter((l) => sel.has(l.phone))} scopeText="ลีดที่ติ๊กไว้" />)}>
+                  <span className="lbl-long">วิเคราะห์สถานะ (AI)</span><span className="lbl-short">AI</span>
+                </button>
+              ) : null}
+              <button className="btn" id="sel-ai-draft" onClick={() => openModal(<AiDraftBatchModal leads={leads.filter((l) => sel.has(l.phone))} onSent={() => setSel(new Set())} />, 'lg')}>
+                <span className="lbl-long">AI ร่างข้อความ</span><span className="lbl-short">ร่าง</span>
+              </button>
+            </>
           ) : undefined} />
       ) : null}
     </>

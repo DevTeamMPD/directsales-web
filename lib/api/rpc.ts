@@ -197,3 +197,9 @@ export const saveProductSegment = (x: { id: string | null; category: string; mod
   call<number>('dsales_product_segment_save', {
     p_id: x.id == null ? null : Number(x.id), p_category: x.category.trim(), p_model: x.model.trim() || null, p_active: x.active,
   });
+
+/** AI ร่างหลายคน: ส่งข้อความที่เซลล์ตรวจแล้วเข้าคิว JST worker (ข้อความรายคน) · forUser = หัวหน้าส่งในนามเซลล์ */
+export const sendAiDrafts = (items: Array<{ lead: string; text: string }>, forUser?: string | null) =>
+  call<{ batches: string[]; queued: number; skipped: Array<{ lead: string; reason: string }> }>('dsales_ai_draft_send', {
+    p_items: items, ...(forUser ? { p_for: forUser } : {}),
+  });
