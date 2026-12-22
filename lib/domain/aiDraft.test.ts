@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, openSlots, PROMO_SLOT, usedText, type DraftContext } from './aiDraft';
+import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, openSlots, PROMO_SLOT, STYLE_MAX, usedText, type DraftContext } from './aiDraft';
 
 const ctx = (over: Partial<DraftContext> = {}): DraftContext => ({
   id: 'L1', name: 'ขวัญใจ ศรีสุข', chatName: 'Kwanjai S.', brand: 'hosttail', status: 'callback', callback: '2026-11-03', interest: 'ทรายแมว',
@@ -49,6 +49,14 @@ describe('AI draft message', () => {
     expect(q).toContain('แนวทางของกลุ่มลูกค้า: ไม่ควรส่งข้อความหากลุ่มนี้');
     expect(buildDraftPrompt(ctx({ rfm: null }), 'polite')).not.toContain('การซื้อ:');
   });
+  it('buildDraftPrompt adds the rep style samples (masked, capped) only when there are some', () => {
+    const p = buildDraftPrompt(ctx({ style: [' รับทราบค่าา เดี๋ยวแอดเช็กให้น้า ', 'โอนมาที่ 123-4-56789-0 ได้เลยค่า', '', ...Array.from({ length: 30 }, (_, i) => `ประโยคที่ ${i}`)] }), 'friendly');
+    expect(p).toContain('ตัวอย่างสำนวนของเซลล์ (พิมพ์กับลูกค้ารายอื่น — ใช้เลียนวิธีพูดเท่านั้น):\n• รับทราบค่าา เดี๋ยวแอดเช็กให้น้า\n• โอนมาที่ [ตัวเลข] ได้เลยค่า');
+    expect(p.match(/^• /gm)).toHaveLength(STYLE_MAX);
+    expect(buildDraftPrompt(ctx(), 'friendly')).not.toContain('ตัวอย่างสำนวนของเซลล์');
+    expect(buildDraftPrompt(ctx({ style: [] }), 'friendly')).not.toContain('ตัวอย่างสำนวนของเซลล์');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ตัวอย่างสำนวนของเซลล์');
+  });
   it('guardDraft blocks no-outreach groups and empty drafts, and tidies the text', () => {
     const ok = guardDraft(ctx(), { should_send: true, summary: [' a ', '', 'b', 'c', 'd', 'e'], draft: '  สวัสดีค่ะ  \n\n\n\nสนใจไหมคะ ', reason: ' r ' });
     expect(ok).toEqual({ should_send: true, summary: ['a', 'b', 'c', 'd'], draft: 'สวัสดีค่ะ\n\nสนใจไหมคะ', reason: 'r' });
@@ -64,8 +72,8 @@ describe('AI draft message', () => {
     expect(openSlots('ไม่มีช่อง')).toEqual([]);
   });
   it('usedText / isDraftTone / system prompt carry the promo slot rule', () => {
-    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal');
-    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
+    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14 })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · สำนวนเซลล์ 14 ประโยค');
+    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0 })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
     expect(isDraftTone('short')).toBe(true);
     expect(isDraftTone('rude')).toBe(false);
     expect(DRAFT_SYSTEM_PROMPT).toContain(PROMO_SLOT);

@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 /**
  * POST /api/ai/lead-draft  { leadId: string, tone?: 'friendly' | 'polite' | 'short' }
  * เซลล์ = ลีดของตัวเอง, หัวหน้า = ทุกลีด (ตรวจใน dsales_ai_draft_context พร้อมเพดานต่อวัน)
- * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
+ * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP + ตัวอย่างสำนวนของเซลล์ (dsales_ai_draft_style) → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
  * ไม่ส่งข้อความและไม่เปลี่ยนลีด — บันทึกเฉพาะประวัติร่าง (dsales_ai_draft_save) เมื่อ AI ร่างให้
  * key อ่านจาก ANTHROPIC_API_KEY ฝั่ง server เท่านั้น
  */
@@ -44,6 +44,9 @@ export async function POST(req: Request) {
   const ctxRes = await db.rpc('dsales_ai_draft_context', { p_lead: body.leadId });
   if (ctxRes.error) return json(STATUS[ctxRes.error.message] ?? 400, ctxRes.error.message);
   const c = ctxRes.data as DraftContext;
+  // สำนวนของเซลล์: ไม่มี/อ่านไม่ได้ = ร่างต่อโดยไม่มีตัวอย่าง (ไม่ใช่เหตุให้ร่างไม่ได้)
+  const styleRes = await db.rpc('dsales_ai_draft_style', { p_lead: body.leadId });
+  c.style = Array.isArray(styleRes.data) ? (styleRes.data as unknown[]).filter((x): x is string => typeof x === 'string') : [];
 
   try {
     const res = await new Anthropic().messages.parse({
@@ -65,7 +68,7 @@ export async function POST(req: Request) {
     }
     const out: DraftResponse = {
       result, tone,
-      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach },
+      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length },
     };
     return Response.json(out, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
