@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PersonaCard } from '@/components/persona/PersonaCard';
 import { AI_STATUS_TEXT } from '@/lib/domain/aiStatus';
 import { CallButton, ChannelRow, ContactBar } from '@/components/leads/ContactBar';
 import { RoomChips, RoomIcons } from '@/components/leads/RoomIcons';
@@ -109,6 +110,7 @@ function CustomerDetail({ lead: l }: { lead: Lead }) {
           <div><dt>วันที่ปิดการขาย</dt><dd>{l.closedAt ? fmtDate(l.closedAt) : '—'}</dd></div>
           <div className="wide"><dt>ช่องทางแชต (แยกตามร้าน)</dt><dd>{rooms.length ? <RoomChips who={who} rooms={rooms} openJst={openJst} /> : <ChannelRow x={l} chans={chans} openJst={openJst} />}</dd></div>
         </dl>
+        <PersonaCard phone={l.phone} />
         <div className="chk">
           <div className="chk-h">
             <b>การทักแชท (ตรวจจาก JST)</b>

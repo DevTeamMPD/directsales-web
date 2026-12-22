@@ -81,9 +81,12 @@ export function statusCounts(base: ReadonlyArray<Lead>, period: Period, today: s
 
 /** ตัวเลขบนปุ่ม "ตัวกรอง" ของมือถือ: ช่วงวันที่ + แคมเปญ + เซลล์ เฉพาะช่องที่หน้านั้นมี (ชิปสถานะอยู่บนหน้า · เรียงตามไม่ใช่ตัวกรอง) */
 export function leadFilterCount(
-  f: Pick<UiFilters, 'period' | 'camp' | 'rep'>, has: { camp: boolean; rep: boolean; period?: boolean },
+  f: Pick<UiFilters, 'period' | 'camp' | 'rep'> & { cdp?: CdpFilter }, has: { camp: boolean; rep: boolean; period?: boolean; cdp?: boolean },
 ): number {
-  return [has.period !== false && !!(f.period.from || f.period.to), has.camp && f.camp !== 'all', has.rep && f.rep !== 'all'].filter(Boolean).length;
+  return [
+    has.period !== false && !!(f.period.from || f.period.to), has.camp && f.camp !== 'all', has.rep && f.rep !== 'all',
+    !!has.cdp && (f.cdp ?? 'all') !== 'all',
+  ].filter(Boolean).length;
 }
 
 export type SortKey = UiFilters['sort'];
@@ -95,7 +98,10 @@ export function sortLeads(a: ReadonlyArray<Lead>, sort: SortKey): Lead[] {
   return [...a];
 }
 
-export interface LeadFilter { q: string; status: string; rep: string; camp: string; sort: SortKey; period: Period; today: string }
+/** ตัวกรองสมาชิก CDP (P3): all = ทุกคน, cdp = เฉพาะสมาชิก CDP, non = ไม่ใช่สมาชิก (ไม่ทราบ = ไม่ใช่) */
+export type CdpFilter = 'all' | 'cdp' | 'non';
+
+export interface LeadFilter { q: string; status: string; rep: string; camp: string; sort: SortKey; period: Period; today: string; cdp?: CdpFilter }
 
 /** L165-180: ช่วงวันที่ → ชิปสถานะ → เซลล์ → แคมเปญ → คำค้น → เรียง */
 export function filtered(base: ReadonlyArray<Lead>, f: LeadFilter): Lead[] {
@@ -105,6 +111,8 @@ export function filtered(base: ReadonlyArray<Lead>, f: LeadFilter): Lead[] {
     if (!matchStatus(l, f.status, f.today)) return false;
     if (f.rep !== 'all' && l.owner !== f.rep) return false;
     if (f.camp !== 'all' && (f.camp === 'self' ? l.source !== 'self' : l.campaignId !== f.camp)) return false;
+    if (f.cdp === 'cdp' && !l.cdp) return false;
+    if (f.cdp === 'non' && l.cdp) return false;
     if (!q) return true;
     return l.name.toLowerCase().includes(q) || l.phone.includes(q.replace(/-/g, '')) || bills(l).some((b) => b.includes(q)) || l.shop.toLowerCase().includes(q);
   });

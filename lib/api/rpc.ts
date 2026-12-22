@@ -7,7 +7,7 @@ import type {
   ProductRow,
   BaseFilterJson, BatchDetail, BatchRow, CampaignRow, ChannelRowJson, ChatSessionJson, ContactType, EnqueueResult, JstTagRow, LeadJson, LeadStatus, MeRow,
   MemberJson, MemberTagsRow, NewCampaign, NewLeadCountsJson, NewLeadRowJson, NewLeadFollowJson, NewLeadLogJson, NewLeadPreviewRow, NewLeadSendResult, PoolRowJson, PreviewRow, PurchaseRowJson, RoomsForPhoneRow, TeamRow, Template, TemplateAudience, TemplateInput, TemplateUsage, WorkerRoom,
-  WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson, AdPostJson, ProductSegmentJson,
+  WorkerSettingsInput, WorkerStatus, RfmMapRow, RfmSegJson, AdPostJson, ProductSegmentJson, PersonaJson,
 } from './types';
 
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null; status?: number };
@@ -46,6 +46,8 @@ export async function getRoomsForPhones(phones: ReadonlyArray<string>): Promise<
   }
   return out;
 }
+/** Persona จาก CDP ของเบอร์ (เซลล์ = ลีดของตัวเอง, หัวหน้า = ทุกเบอร์) · null = ไม่ใช่สมาชิก CDP / ไม่มีสิทธิ์ */
+export const getPersona = (phone: string) => call<PersonaJson | null>('dsales_persona', { p_phone: phone.trim() });
 export const claimLead = (leadId: string) => call<LeadJson>('dsales_claim_lead', { p_lead: leadId });
 export const unclaimLead = (leadId: string) => call<LeadJson>('dsales_unclaim_lead', { p_lead: leadId });
 export const assignLead = (leadId: string, userId: string) => call<LeadJson>('dsales_assign_lead', { p_lead: leadId, p_user: userId });

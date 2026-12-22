@@ -4,7 +4,7 @@ const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/lib/supabase/client', () => ({ db: () => ({ rpc, from }) }));
 
 import {
-  addMember, cancelOutreach, claimCustomer, enqueueOutreach, findWorkerRooms, getBaseCustomers, getMe, getNewLeadHistory, getNewLeads, getRoomsForPhones,
+  addMember, cancelOutreach, claimCustomer, enqueueOutreach, findWorkerRooms, getBaseCustomers, getMe, getPersona, getNewLeadHistory, getNewLeads, getRoomsForPhones,
   getOutreachBatch, getOutreachBatches, getRfmConfig, getRfmMap, getTemplateUsage, getTemplates, getWorkerStatus, logContact, logNewLead, previewNewLeadSend, previewOutreach,
   saveTemplate, sendNewLeads, setCampaignClaimMode, setWorkerSettings, getAdPosts, setAdPost, getProductSegments, saveProductSegment,
 } from './rpc';
@@ -249,5 +249,13 @@ describe('ad posts + product segments (20261215100000)', () => {
     expect(rpc).toHaveBeenLastCalledWith('dsales_product_segment_save', { p_id: null, p_category: 'Pet Bed', p_model: null, p_active: true });
     rpc.mockResolvedValueOnce({ data: null, error: { message: 'duplicate_segment' } });
     await expect(saveProductSegment({ id: '3', category: 'A', model: 'B', active: false })).rejects.toThrow('มีหมวด › รุ่นนี้อยู่แล้ว');
+  });
+});
+
+describe('getPersona', () => {
+  it('calls dsales_persona with the trimmed phone', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    await expect(getPersona(' 0812345678 ')).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledWith('dsales_persona', { p_phone: '0812345678' });
   });
 });

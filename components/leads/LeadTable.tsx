@@ -142,7 +142,7 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
           <button className="cust-name" data-act="open" data-id={l.id} onClick={() => act.openCustomer(l.id)}>{l.name}</button>
           <CopyNameButton text={copyNameOf({ chat: l.chatName, name: l.name }, myRooms)} />
         </span>
-        <div className="sub mono">{l.phone}</div>
+        <div className="sub mono">{l.phone}{l.cdp ? <span className="tag cdp-tag" title="สมาชิก CDP — ดูข้อมูลลูก / สัตว์เลี้ยงในป๊อปอัปลูกค้า">CDP</span> : null}</div>
         {myRooms?.length ? (
           <span className="ch-bar mini">
             <CallButton phone={l.phone} />

@@ -5,7 +5,7 @@ import { FilterButton, FilterSheet } from '@/components/ui/FilterSheet';
 import type { Lead } from '@/lib/api/types';
 import { PATHS } from '@/lib/constants';
 import { inBrand } from '@/lib/domain/brand';
-import { CHIP_DOT, chipLabel, leadFilterCount, statusCounts, STATUS_CHIPS, type SortKey } from '@/lib/domain/leads';
+import { CHIP_DOT, chipLabel, leadFilterCount, statusCounts, STATUS_CHIPS, type CdpFilter, type SortKey } from '@/lib/domain/leads';
 import { presetPeriod } from '@/lib/domain/period';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 
@@ -16,7 +16,7 @@ import { useActions, useAppState } from '@/lib/state/AppProvider';
  * period = การ์ดช่วงวันที่ที่ให้ toolbar นี้ดูแล (จอกว้างแสดงเหนือ toolbar ตามเดิม) · shown = จำนวนรายการหลังกรอง (ข้อความปุ่มปิดแผ่น)
  */
 export function LeadToolbar({ base, withCampSelect, period, shown }: { base: Lead[]; withCampSelect: boolean; period?: ReactNode; shown?: number }) {
-  const { ui, today, isAdmin, reps, campaigns, brand } = useAppState();
+  const { ui, today, isAdmin, reps, campaigns, brand, live } = useAppState();
   const { setUi } = useActions();
   const counts = useMemo(() => statusCounts(base, ui.period, today), [base, ui.period, today]);
   const brandCamps = useMemo(() => campaigns.filter((c) => inBrand(brand, c.brand)), [campaigns, brand]);
@@ -27,9 +27,10 @@ export function LeadToolbar({ base, withCampSelect, period, shown }: { base: Lea
   }, [campOut, setUi]);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const has = { camp: withCampSelect, rep: isAdmin, period: period !== undefined };
+  // ตัวกรองสมาชิก CDP เฉพาะล็อกอินจริง (โหมด fixture ไม่มีข้อมูล CDP และ e2e เทียบช่องกรอกกับ prototype)
+  const has = { camp: withCampSelect, rep: isAdmin, period: period !== undefined, cdp: live };
   const active = leadFilterCount(ui, has);
-  const clear = () => setUi({ ...(has.period ? { period: presetPeriod('all', today) } : {}), ...(has.camp ? { camp: 'all' } : {}), ...(has.rep ? { rep: 'all' } : {}) });
+  const clear = () => setUi({ ...(has.period ? { period: presetPeriod('all', today) } : {}), ...(has.camp ? { camp: 'all' } : {}), ...(has.rep ? { rep: 'all' } : {}), ...(has.cdp ? { cdp: 'all' as const } : {}) });
   const fields = (
     <div className="filter-fields">
       {withCampSelect ? (
@@ -52,6 +53,13 @@ export function LeadToolbar({ base, withCampSelect, period, shown }: { base: Lea
           {reps.map((r) => (
             <option key={r.id} value={r.id}>{r.name}</option>
           ))}
+        </select>
+      ) : null}
+      {has.cdp ? (
+        <select id="cdp-sel" className="select" aria-label="สมาชิก CDP" value={ui.cdp} onChange={(e) => setUi({ cdp: e.target.value as CdpFilter })}>
+          <option value="all">CDP: ทุกคน</option>
+          <option value="cdp">CDP: เฉพาะสมาชิก</option>
+          <option value="non">CDP: ไม่ใช่สมาชิก</option>
         </select>
       ) : null}
     </div>

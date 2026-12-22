@@ -41,6 +41,8 @@ export interface LeadJson {
   bills: string[] | null; total: number | null; lastBuy: string | null; orders: number | null;
   /** กลุ่มลูกค้า RFM + วันที่ไม่ได้ซื้อ จาก dsales_customer_base (ค่าเดียวกับ /mine) — null = เบอร์ไม่อยู่ในฐานลูกค้า (20261126140000) */
   rfm?: string | null; dormantDays?: number | null;
+  /** เบอร์เป็นสมาชิก CDP (อยู่ใน dsales_personas) — 20261221110000 */
+  cdp?: boolean;
   interactions: InteractionJson[] | null;
 }
 
@@ -54,6 +56,8 @@ export interface Lead {
   bills?: string[]; total?: number | null; lastBuy?: string | null; orders?: number | null;
   /** จาก server เท่านั้น (fixture ไม่มี — leadRfm คำนวณจากประวัติซื้อแทน) */
   rfm?: string | null; dormantDays?: number | null;
+  /** สมาชิก CDP — จาก server เท่านั้น (fixture ไม่มี) */
+  cdp?: boolean;
   interactions: Interaction[]; purchases: Purchase[];
   dsSince?: string | null; systemLog?: SystemNote[]; ai?: LeadAi | null;
   _pl?: 'loading' | 'done'; chatCheck?: ChatCheck | null;
@@ -262,3 +266,13 @@ export interface NewLeadPreviewRow {
 }
 /** batch_id = null เมื่อไม่มีห้องเข้าคิวเลย */
 export interface NewLeadSendResult { batch_id: string | null; queued: number; skipped: Array<{ ms_id: number | string; reason: NewLeadSendSkip }> }
+
+/* ---------- Persona จาก CDP (dsales_persona) ---------- */
+export interface PersonaChild { gender: 'male' | 'female' | null; due: boolean; months: number | null; dueInDays: number | null }
+export interface PersonaPet { species: 'dog' | 'cat' | 'other' | null; breed: string | null; months: number | null; weightKg: number | null }
+export interface PersonaWarranty { sku: string; product: string | null; purchasedOn: string | null; expiresOn: string | null; daysLeft: number | null }
+/** null = ไม่ใช่สมาชิก CDP หรือไม่มีสิทธิ์ดูเบอร์นี้ */
+export interface PersonaJson {
+  brands: string[]; gender: 'male' | 'female' | null; province: string | null; lineFollow: boolean;
+  children: PersonaChild[]; pets: PersonaPet[]; warranties: PersonaWarranty[]; refreshedAt: string;
+}
