@@ -92,6 +92,11 @@ describe('AI draft message', () => {
     expect(p).not.toContain('รายละเอียดของสินค้าที่ลูกค้าคล้ายกันซื้อ');
     expect(buildDraftPrompt(ctx({ products: { owned: [], forAge: [], related: [] } }), 'friendly')).not.toContain('แคตตาล็อกสินค้า (');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเสนอสินค้าที่ไม่เหมาะกับวัยของลูกตอนนี้');
+    const q = buildDraftPrompt(ctx({ products: { owned: [], forAge: [], related: [], answers: [{ name: 'bebeplay ชั้นเปลี่ยนผ้าอ้อม พร้อมเครื่องชั่งน้ำหนัก', age: 'แรกเกิดขึ้นไป', desc: '• รองรับน้ำหนักได้ 50 กิโลกรัม\n• ขนาดสินค้า : 76.5 x 54 x 94 cm' }] } }), 'polite');
+    expect(q).toContain('ข้อมูลสินค้าสำหรับตอบคำถาม (รายละเอียดเต็มจากแบรนด์ — ใช้ตอบคำถามของลูกค้าได้ตามตัวอักษร):\n【bebeplay ชั้นเปลี่ยนผ้าอ้อม พร้อมเครื่องชั่งน้ำหนัก】 วัยที่เหมาะ: แรกเกิดขึ้นไป\n• รองรับน้ำหนักได้ 50 กิโลกรัม\n• ขนาดสินค้า : 76.5 x 54 x 94 cm');
+    expect(q).not.toContain('แคตตาล็อกสินค้า (');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ตอบในข้อความเลย');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเขียนว่า "กำลังสอบถามทีม"');
   });
   it('replyWindowText gives a two-hour window and wraps past midnight', () => {
     expect(replyWindowText(20)).toBe('ลูกค้ามักตอบแชตช่วง 20:00–22:00');
@@ -101,14 +106,14 @@ describe('AI draft message', () => {
     expect(replyWindowText(24)).toBe('');
   });
   it('guardDraft blocks no-outreach groups and empty drafts, and tidies the text', () => {
-    const ok = guardDraft(ctx(), { should_send: true, summary: [' a ', '', 'b', 'c', 'd', 'e'], offer: '  ทรายแมว \n ถึงรอบ ', draft: '  สวัสดีค่ะ  \n\n\n\nสนใจไหมคะ ', reason: ' r ' });
-    expect(ok).toEqual({ should_send: true, summary: ['a', 'b', 'c', 'd'], offer: 'ทรายแมว ถึงรอบ', draft: 'สวัสดีค่ะ\n\nสนใจไหมคะ', reason: 'r' });
-    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: 'x', draft: '  ', reason: '' })).toMatchObject({ should_send: false, offer: '', draft: '', reason: 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' });
-    expect(guardDraft(ctx(), { should_send: false, summary: ['x'], offer: 'x', draft: 'ทัก', reason: 'ลูกค้าแจ้งเคลม' })).toEqual({ should_send: false, summary: ['x'], offer: '', draft: '', reason: 'ลูกค้าแจ้งเคลม' });
-    const no = guardDraft({ rfm: { ...ctx().rfm!, noOutreach: true } }, { should_send: true, summary: [], offer: 'x', draft: 'ทัก', reason: 'r' });
+    const ok = guardDraft(ctx(), { should_send: true, summary: [' a ', '', 'b', 'c', 'd', 'e'], offer: '  ทรายแมว \n ถึงรอบ ', need: ' เช็กสี ', draft: '  สวัสดีค่ะ  \n\n\n\nสนใจไหมคะ ', reason: ' r ' });
+    expect(ok).toEqual({ should_send: true, summary: ['a', 'b', 'c', 'd'], offer: 'ทรายแมว ถึงรอบ', need: 'เช็กสี', draft: 'สวัสดีค่ะ\n\nสนใจไหมคะ', reason: 'r' });
+    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: 'x', need: '', draft: '  ', reason: '' })).toMatchObject({ should_send: false, offer: '', draft: '', reason: 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' });
+    expect(guardDraft(ctx(), { should_send: false, summary: ['x'], offer: 'x', need: 'n', draft: 'ทัก', reason: 'ลูกค้าแจ้งเคลม' })).toEqual({ should_send: false, summary: ['x'], offer: '', need: 'n', draft: '', reason: 'ลูกค้าแจ้งเคลม' });
+    const no = guardDraft({ rfm: { ...ctx().rfm!, noOutreach: true } }, { should_send: true, summary: [], offer: 'x', need: '', draft: 'ทัก', reason: 'r' });
     expect(no.should_send).toBe(false);
     expect(no.reason).toContain('Loyal');
-    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: '', draft: 'ก'.repeat(2000), reason: '' }).draft).toHaveLength(800);
+    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: '', need: '', draft: 'ก'.repeat(2000), reason: '' }).draft).toHaveLength(800);
   });
   it('openSlots finds unfilled [..] slots once each', () => {
     expect(openSlots(`ของเข้าแล้วค่ะ ${PROMO_SLOT} สนใจไหมคะ ${PROMO_SLOT} [ชื่อสินค้า]`)).toEqual([PROMO_SLOT, '[ชื่อสินค้า]']);

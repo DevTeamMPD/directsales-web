@@ -23,6 +23,7 @@ const Result = z.object({
   should_send: z.boolean(),
   summary: z.array(z.string()),
   offer: z.string(),
+  need: z.string(),
   draft: z.string(),
   reason: z.string(),
 });
@@ -55,10 +56,13 @@ export async function POST(req: Request) {
   const insRes = await db.rpc('dsales_ai_draft_insights', { p_lead: body.leadId });
   c.insights = insRes.error || !insRes.data || typeof insRes.data !== 'object' ? null : (insRes.data as DraftInsights);
   // แคตตาล็อกสินค้าของแบรนด์: สินค้าที่ลูกค้ามี / เหมาะกับวัยลูกตอนนี้ / ที่ลูกค้าคล้ายกันซื้อ (คำอธิบาย + วัยที่เหมาะ)
+  // ข้อความล่าสุดของลูกค้า + สิ่งที่เซลล์บันทึกว่าสนใจ: ใช้ค้นสินค้าที่ลูกค้าถามถึง เพื่อส่งรายละเอียดเต็มให้ AI ตอบคำถามค้าง
+  const questions = [...c.chat.filter((m) => m.who === 'ลูกค้า').slice(-8).map((m) => m.text), c.interest ?? ''].filter(Boolean);
   c.products = productBrief(CATALOG, c.brand, {
     bought: [...c.buys.map((b) => b.product), ...(c.insights?.repeat ?? []).map((r) => r.product), ...(c.insights?.warranties ?? []).map((w) => w.product)],
     alsoBought: (c.insights?.alsoBought ?? []).map((a) => a.product),
     childMonths: (c.cdp?.children ?? []).filter((k) => !k.due).map((k) => ageMonths(k.birth, c.today)).filter((m): m is number => m != null),
+    questions,
   });
   // สต็อก (dsales_ai_stock, cache 10 นาที): ตัดของที่หมดออกจากสิ่งที่ AI เสนอได้ + ดันของค้างสต็อก · อ่านไม่ได้ = ร่างต่อโดยไม่ใช้สต็อก
   const brandCatalog = CATALOG.filter((p) => p.brand === c.brand);
@@ -80,6 +84,7 @@ export async function POST(req: Request) {
         bought: [...c.buys.map((b) => b.product), ...c.insights.repeat.map((r) => r.product), ...c.insights.warranties.map((w) => w.product)],
         alsoBought: c.insights.alsoBought.map((a) => a.product),
         childMonths: (c.cdp?.children ?? []).filter((k) => !k.due).map((k) => ageMonths(k.birth, c.today)).filter((m): m is number => m != null),
+    questions,
       });
       stockSummary = { removed: gone, low: [], push: [] };
     }

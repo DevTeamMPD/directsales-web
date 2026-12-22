@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import data from '@/lib/server/productCatalog.json';
-import { ageMonths, briefCount, fitsAge, matchProduct, modelTokens, nameSimilarity, productBrief, type CatalogProduct } from './productCatalog';
+import { ageMonths, briefCount, fitsAge, matchProduct, modelTokens, nameSimilarity, productBrief, searchCatalog, type CatalogProduct } from './productCatalog';
 
 const P = (over: Partial<CatalogProduct>): CatalogProduct => ({ brand: 'bebeplay', name: 'x', desc: '', age: 'ได้ทุกวัย', ageMin: null, ageMax: null, url: '', ...over });
 const cat: CatalogProduct[] = [
@@ -44,10 +44,22 @@ describe('product catalog', () => {
     expect(b.owned).toEqual([{ name: 'bebeplay หมอนเด็กปรับรูปทรงศีรษะ รุ่น Little Puff', age: 'แรกเกิด - 12 เดือน', desc: `${'ก'.repeat(220)}…`, note: 'ลูกโตเกินช่วงวัยของสินค้านี้แล้ว' }]);
     expect(b.forAge.map((n) => n.name)).toEqual(['bebeplay เก้าอี้ทานข้าวเด็ก รุ่น Rocky', 'bebeplay เปลไกวไฟฟ้า รุ่น Nola']);
     expect(b.related.map((n) => n.name)).toEqual(['bebeplay เก้าอี้ทานข้าวเด็ก รุ่น Rocky']); // Zoom ไม่เหมาะกับ 14 เดือน, Twinkle คนละแบรนด์
-    expect(briefCount(b)).toBe(4);
+    expect(b.answers?.map((n) => n.name)).toEqual(['bebeplay หมอนเด็กปรับรูปทรงศีรษะ รุ่น Little Puff']); // ไม่มีคำถาม: รายละเอียดเต็มของสินค้าที่ลูกค้ามี
+    expect(b.answers?.[0].desc).toHaveLength(400);
+    expect(briefCount(b)).toBe(3);
     const none = productBrief(cat, 'bebeplay', { bought: [], alsoBought: [], childMonths: [] });
     expect(none).toEqual({ owned: [], forAge: [], related: [] });
     expect(briefCount(null)).toBe(0);
+  });
+  it('searchCatalog finds the product a customer message talks about, and nothing for small talk', () => {
+    const all = (data as CatalogProduct[]).filter((p) => p.brand === 'bebeplay');
+    expect(searchCatalog(['ฝากถามเรื่องที่ชั่งน้ำหนักหน่อยค่ะ'], all)[0]?.name).toContain('เครื่องชั่งน้ำหนัก');
+    expect(searchCatalog(['สวัสดีค่ะ ขอบคุณมากค่ะ', 'โอนแล้วนะคะ ส่งวันไหนคะ'], all)).toEqual([]);
+    expect(searchCatalog([], all)).toEqual([]);
+    expect(searchCatalog(['ที่ชั่งน้ำหนัก'], [])).toEqual([]);
+    const b = productBrief(data as CatalogProduct[], 'bebeplay', { bought: [], alsoBought: [], childMonths: [], questions: ['ที่ชั่งน้ำหนักรับน้ำหนักได้เท่าไหร่คะ'] });
+    expect(b.answers?.[0].name).toContain('เครื่องชั่งน้ำหนัก');
+    expect(b.answers?.[0].desc).toContain('รองรับน้ำหนักได้ 50 กิโลกรัม');
   });
   it('the bundled catalog has both brands, unique names and sane age ranges', () => {
     const all = data as CatalogProduct[];
@@ -56,7 +68,7 @@ describe('product catalog', () => {
     expect(new Set(all.map((p) => `${p.brand}|${p.name}`)).size).toBe(all.length);
     for (const p of all) {
       expect(p.name && p.age).toBeTruthy();
-      expect(Array.from(p.desc).length).toBeLessThanOrEqual(700);
+      expect(Array.from(p.desc).length).toBeLessThanOrEqual(2500);
       if (p.ageMax != null) expect(p.ageMax).toBeGreaterThan(p.ageMin ?? 0);
     }
     expect(matchProduct('Bebeplay ที่กั้นเตียง Super Safety รุ่น Little Home ขนาด 200 cm', all)?.name).toContain('Little Home');

@@ -85,6 +85,7 @@ export function AiDraftModal({ id }: { id: string }) {
                   <label htmlFor="ad-text">ข้อความ (แก้ได้ก่อนคัดลอก)</label>
                   <textarea className="textarea" id="ad-text" rows={6} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
                 </div>
+                {res.result.need ? <div className="warn" id="ad-need">ต้องเช็กก่อนส่ง: {res.result.need}</div> : null}
                 {slots.length ? <div className="warn" id="ad-slots">ยังมีช่อง {slots.join(' ')} ที่ต้องเติมหรือลบก่อนส่ง — AI ไม่แต่งราคาและโปรเอง</div> : null}
                 {res.result.reason ? <p className="help" id="ad-reason">เหตุผล: {res.result.reason}</p> : null}
                 {replyWindowText(res.replyHour) ? <p className="help" id="ad-time">{replyWindowText(res.replyHour)} — ส่งช่วงนี้มีโอกาสได้คำตอบมากกว่า</p> : null}

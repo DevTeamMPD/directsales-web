@@ -1,6 +1,6 @@
 import { BRAND, type Brand } from '@/lib/constants';
 import { maskDigits } from './aiStatus';
-import { briefCount, type ProductBrief } from './productCatalog';
+import type { ProductBrief } from './productCatalog';
 
 /* ปุ่ม "AI ร่างข้อความ" ในป๊อปอัปลูกค้า (หน้า Direct Sale) — ฟังก์ชันล้วน ใช้ทั้ง API route ฝั่ง server และหน้าเว็บ */
 
@@ -15,6 +15,8 @@ const TONE_RULE: Readonly<Record<DraftTone, string>> = {
 /** ช่องที่ AI เว้นให้เซลล์เติมเอง (AI ห้ามแต่งราคา/โปร) */
 export const PROMO_SLOT = '[โปรปัจจุบัน]';
 export const DRAFT_MAX_CHARS = 400;
+/** ความยาวสูงสุดเมื่อข้อความต้องตอบคำถามของลูกค้าด้วยข้อมูลสินค้า */
+export const DRAFT_ANSWER_MAX_CHARS = 700;
 /** จำนวนประโยคตัวอย่างสำนวนสูงสุดที่ใส่ใน prompt */
 export const STYLE_MAX = 20;
 
@@ -49,7 +51,11 @@ export interface DraftContext {
   products?: ProductBrief | null;
 }
 /** ผลที่ AI ตอบ (ตรวจด้วย schema ที่ route) */
-export interface DraftResult { should_send: boolean; summary: string[]; offer: string; draft: string; reason: string }
+export interface DraftResult {
+  should_send: boolean; summary: string[]; offer: string; draft: string; reason: string;
+  /** สิ่งที่เซลล์ต้องเช็กเองก่อนส่ง เพราะข้อมูลที่มีตอบคำถามของลูกค้าไม่ได้ ('' = ไม่มี) */
+  need: string;
+}
 /** สิ่งที่ route ส่งกลับให้หน้าเว็บ */
 export interface DraftResponse {
   result: DraftResult; tone: DraftTone;
@@ -67,6 +73,16 @@ export const DRAFT_SYSTEM_PROMPT = `คุณเป็นผู้ช่วย�
 summary = 2–4 ข้อ ข้อละ 1 ประโยคสั้น ให้เซลล์เห็นภาพลูกค้า: ซื้ออะไรเป็นประจำ/ล่าสุดเมื่อไร, คุยค้างเรื่องอะไร, ลูกค้าเคยบอกความต้องการหรือข้อกังวลอะไร (ไม่มีข้อมูลด้านไหนไม่ต้องเขียนด้านนั้น)
 offer = สินค้าหรือประเด็นเดียวที่ข้อความนี้เสนอ เขียนสั้น ๆ ไม่เกิน 1 บรรทัด (เช่น "ทรายแมว 10 ลิตร — ถึงรอบซื้อซ้ำ")
 reason = 1 ประโยค ว่าทำไมประเด็นนี้มีโอกาสขายได้มากที่สุดสำหรับลูกค้าคนนี้ อ้างวันที่ของแชต/บิลที่ใช้
+
+need = สิ่งที่เซลล์ต้องหาคำตอบเองก่อนส่ง เมื่อลูกค้าถามแล้วข้อมูลที่มีตอบไม่ได้ (เช่น "น้ำหนักตัวเครื่องของรุ่น X — ไม่มีในข้อมูลสินค้า") ไม่มีให้เป็น ""
+
+ตอบคำถามค้างของลูกค้า (สำคัญที่สุด):
+- ถ้าในแชตลูกค้าถามเรื่องสินค้าไว้แล้วยังไม่ได้คำตอบ (ขนาด น้ำหนัก การรับน้ำหนัก วัสดุ วิธีใช้ วัยที่เหมาะ ฟังก์ชัน ของแถมในชุด) ให้หาคำตอบใน "ข้อมูลสินค้าสำหรับตอบคำถาม" แล้ว**ตอบในข้อความเลย** ด้วยข้อเท็จจริงตามข้อมูล ตัวเลขและหน่วยต้องตรงตามตัวอักษร ห้ามปัดเศษหรือแปลงหน่วย
+- ห้ามเขียนว่า "กำลังสอบถามทีม" หรือ "จะแจ้งให้ทราบ" ถ้าคำตอบมีอยู่ในข้อมูลแล้ว
+- ถ้าคำถามกำกวมว่าหมายถึงเรื่องไหน (เช่น "น้ำหนัก" อาจหมายถึงน้ำหนักที่รับได้ หรือน้ำหนักตัวสินค้า) ให้ตอบเรื่องที่ข้อมูลมี แล้วถามกลับสั้น ๆ ว่าตรงกับที่อยากทราบไหม
+- ถ้าข้อมูลไม่มีคำตอบจริง ๆ ห้ามเดา: บอกลูกค้าว่าขอเช็กข้อมูลให้ แล้วระบุสิ่งที่ต้องเช็กใน need
+- ถ้าไม่แน่ใจว่าลูกค้าหมายถึงสินค้าตัวไหนใน "ข้อมูลสินค้าสำหรับตอบคำถาม" ให้ใช้ตัวที่ตรงกับสินค้าที่ลูกค้ามีหรือเพิ่งคุยถึง ถ้ายังไม่ชัดให้ถามลูกค้าว่าหมายถึงรุ่นไหน
+- ข้อความที่ตอบคำถามยาวได้ถึง ${DRAFT_ANSWER_MAX_CHARS} ตัวอักษร: ตอบคำถามก่อน แล้วค่อยชวนต่อ 1 ประโยค
 
 วิธีเลือกประเด็น — เลือก 1 ประเด็นที่มีโอกาสขายสูงสุด ไล่ตามลำดับนี้ ข้อแรกที่มีข้อมูลรองรับคือข้อที่ใช้:
 1. เรื่องค้างในแชต: ลูกค้าเคยถามหรือสนใจสินค้าแล้วยังไม่ได้คำตอบ ยังไม่ตัดสินใจ หรือขอให้ติดต่อกลับ
@@ -153,12 +169,16 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
     }
   }
   const pb = c.products;
-  if (pb && briefCount(pb)) {
+  if (pb && pb.owned.length + pb.forAge.length + pb.related.length) {
     const line = (n: { name: string; age: string; desc: string; note?: string }) => `- ${n.name} · วัยที่เหมาะ: ${n.age}${n.note ? ` · ${n.note}` : ''}${n.desc ? ` · ${n.desc}` : ''}`;
     lines.push('แคตตาล็อกสินค้า (ข้อมูลจริงของแบรนด์):');
     if (pb.owned.length) { lines.push('สินค้าที่ลูกค้ามี:'); for (const n of pb.owned) lines.push(line(n)); }
     if (pb.forAge.length) { lines.push('เหมาะกับวัยของลูกตอนนี้ (ลูกค้ายังไม่มี):'); for (const n of pb.forAge) lines.push(line(n)); }
     if (pb.related.length) { lines.push('รายละเอียดของสินค้าที่ลูกค้าคล้ายกันซื้อ:'); for (const n of pb.related) lines.push(line(n)); }
+  }
+  if (pb?.answers?.length) {
+    lines.push('ข้อมูลสินค้าสำหรับตอบคำถาม (รายละเอียดเต็มจากแบรนด์ — ใช้ตอบคำถามของลูกค้าได้ตามตัวอักษร):');
+    for (const n of pb.answers) lines.push(`【${n.name}】 วัยที่เหมาะ: ${n.age}\n${n.desc}`);
   }
   const style = (c.style ?? []).map((t) => maskDigits(t.trim())).filter(Boolean).slice(0, STYLE_MAX);
   if (style.length) {
@@ -192,10 +212,11 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
 export function guardDraft(c: Pick<DraftContext, 'rfm'>, r: DraftResult): DraftResult {
   const summary = r.summary.map((s) => s.trim()).filter(Boolean).slice(0, 4);
   const offer = (r.offer ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  if (c.rfm?.noOutreach) return { should_send: false, summary, offer: '', draft: '', reason: `กลุ่มลูกค้า ${c.rfm.key ?? ''} ตั้งไว้ว่าไม่ส่งข้อความ`.replace('  ', ' ') };
+  const need = (r.need ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (c.rfm?.noOutreach) return { should_send: false, summary, offer: '', need: '', draft: '', reason: `กลุ่มลูกค้า ${c.rfm.key ?? ''} ตั้งไว้ว่าไม่ส่งข้อความ`.replace('  ', ' ') };
   const draft = r.draft.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, DRAFT_MAX_CHARS * 2);
-  if (!r.should_send || !draft) return { should_send: false, summary, offer: '', draft: '', reason: r.reason.trim() || 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' };
-  return { should_send: true, summary, offer, draft, reason: r.reason.trim() };
+  if (!r.should_send || !draft) return { should_send: false, summary, offer: '', need, draft: '', reason: r.reason.trim() || 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' };
+  return { should_send: true, summary, offer, need, draft, reason: r.reason.trim() };
 }
 
 /** ช่อง [ ... ] ที่ยังไม่ได้เติมในข้อความ (เช่น [โปรปัจจุบัน]) — ต้องเติมหรือลบก่อนส่ง */

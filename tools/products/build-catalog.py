@@ -6,7 +6,7 @@ ageMin / ageMax = เดือน (null = ไม่จำกัด) แปลง
 import json, re, sys, urllib.parse
 import openpyxl
 
-DESC_MAX = 700
+DESC_MAX = 2500
 UNIT = {'เดือน': 1, 'ปี': 12, 'ขวบ': 12}
 NUM = r'(\d+(?:\.\d+)?)'
 U = r'(เดือน|ปี|ขวบ)'

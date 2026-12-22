@@ -12,7 +12,11 @@ export interface CatalogProduct {
 }
 /** สินค้าที่ส่งให้ AI (ตัดคำอธิบายให้สั้น) */
 export interface ProductNote { name: string; age: string; desc: string; note?: string }
-export interface ProductBrief { owned: ProductNote[]; forAge: ProductNote[]; related: ProductNote[] }
+export interface ProductBrief {
+  owned: ProductNote[]; forAge: ProductNote[]; related: ProductNote[];
+  /** รายละเอียดเต็มของสินค้าที่ลูกค้าพูดถึงในแชต / สินค้าที่ลูกค้ามี — ให้ AI ใช้ตอบคำถามค้าง */
+  answers?: ProductNote[];
+}
 
 const STOP = new Set(['bebeplay', 'hosttail', 'playtime', 'size', 'premium', 'baby', 'pet', 'pets', 'cat', 'dog', 'new', 'set', 'pcs', 'pac', 'free', 'and', 'the', 'for', 'super', 'safe', 'safety', 'high', 'mini', 'max', 'plus', 'pro', 'smart']);
 const norm = (s: string): string => s.toLowerCase().replace(/bebeplay|hosttail|playtime/g, ' ').replace(/[^a-z0-9\u0E00-\u0E7F]+/g, ' ').trim();
@@ -61,7 +65,53 @@ const hasRange = (p: CatalogProduct): boolean => p.ageMin != null;
 export const fitsAge = (p: CatalogProduct, months: number): boolean =>
   !hasRange(p) || (months >= (p.ageMin ?? 0) && (p.ageMax == null || months <= p.ageMax));
 
+/* ── ค้นสินค้าจากข้อความของลูกค้า (ไม่มีชื่อรุ่น เช่น "ที่ชั่งน้ำหนักรับได้กี่กิโล") ── */
+const thaiLatin = (s: string): string => s.toLowerCase().replace(/bebeplay|hosttail|playtime/g, '').replace(/[^a-z0-9\u0E00-\u0E7F]+/g, '');
+const grams = (s: string): Set<string> => {
+  const t = thaiLatin(s);
+  const out = new Set<string>();
+  for (let i = 0; i < t.length - 2; i++) out.add(t.slice(i, i + 3));
+  return out;
+};
+const indexCache = new WeakMap<ReadonlyArray<CatalogProduct>, { tri: Set<string>[]; idf: Map<string, number> }>();
+function catalogIndex(cat: ReadonlyArray<CatalogProduct>) {
+  let ix = indexCache.get(cat);
+  if (!ix) {
+    const tri = cat.map((p) => grams(p.name));
+    const df = new Map<string, number>();
+    for (const t of tri) for (const g of t) df.set(g, (df.get(g) ?? 0) + 1);
+    const idf = new Map(Array.from(df, ([g, n]) => [g, Math.log((cat.length + 1) / n)] as const));
+    ix = { tri, idf };
+    indexCache.set(cat, ix);
+  }
+  return ix;
+}
+const SEARCH_MIN_SCORE = 12;
+const SEARCH_MIN_HITS = 4;
+/**
+ * สินค้าในแคตตาล็อกที่ข้อความพูดถึง (เทียบ trigram ของชื่อสินค้า ถ่วงน้ำหนักคำที่พบน้อย) สูงสุด k รายการ
+ * ต้องตรง ≥ 4 trigram และคะแนนถึงเกณฑ์ และไม่ต่ำกว่า 60% ของตัวที่ดีที่สุด — ไม่ถึง = [] (ไม่เดา)
+ */
+export function searchCatalog(texts: ReadonlyArray<string>, cat: ReadonlyArray<CatalogProduct>, k = 3): CatalogProduct[] {
+  if (!cat.length) return [];
+  const q = new Set<string>();
+  for (const t of texts) for (const g of grams(t.slice(0, 400))) q.add(g);
+  if (!q.size) return [];
+  const { tri, idf } = catalogIndex(cat);
+  const scored: Array<{ p: CatalogProduct; score: number }> = [];
+  cat.forEach((p, i) => {
+    let score = 0;
+    let hits = 0;
+    for (const g of tri[i]) if (q.has(g)) { score += idf.get(g) ?? 0; hits++; }
+    if (hits >= SEARCH_MIN_HITS && score >= SEARCH_MIN_SCORE) scored.push({ p, score });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0]?.score ?? 0;
+  return scored.filter((x) => x.score >= best * 0.6).slice(0, k).map((x) => x.p);
+}
+
 const DESC_MAX = 220;
+const ANSWER_DESC_MAX = 1500;
 const short = (s: string): string => {
   const t = s.replace(/\s+/g, ' ').trim();
   return t.length > DESC_MAX ? `${t.slice(0, DESC_MAX)}…` : t;
@@ -76,7 +126,7 @@ const note = (p: CatalogProduct, extra?: string): ProductNote => ({ name: p.name
  */
 export function productBrief(
   catalog: ReadonlyArray<CatalogProduct>, brand: Brand,
-  input: { bought: ReadonlyArray<string>; alsoBought: ReadonlyArray<string>; childMonths: ReadonlyArray<number> },
+  input: { bought: ReadonlyArray<string>; alsoBought: ReadonlyArray<string>; childMonths: ReadonlyArray<number>; questions?: ReadonlyArray<string> },
 ): ProductBrief {
   const cat = catalog.filter((p) => p.brand === brand);
   const kids = input.childMonths.filter((m) => Number.isFinite(m) && m >= 0);
@@ -101,6 +151,10 @@ export function productBrief(
     if (p && !ownedSet.has(p) && okForKids(p)) relatedSet.add(p);
   }
   const related = Array.from(relatedSet).slice(0, 3).map((p) => note(p));
-  return { owned, forAge, related };
+  // รายละเอียดเต็มสำหรับตอบคำถาม: สินค้าที่ข้อความของลูกค้าพูดถึงก่อน แล้วตามด้วยสินค้าที่ลูกค้ามี (ล่าสุดก่อน) รวม ≤ 4
+  const asked = searchCatalog(input.questions ?? [], cat, 3);
+  const answerSet = new Set<CatalogProduct>([...asked, ...Array.from(ownedSet).slice(0, 2)]);
+  const answers = Array.from(answerSet).slice(0, 4).map((p) => ({ name: p.name, age: p.age, desc: p.desc.replace(/[ \t]+/g, ' ').trim().slice(0, ANSWER_DESC_MAX) }));
+  return { owned, forAge, related, ...(answers.length ? { answers } : {}) };
 }
-export const briefCount = (b: ProductBrief | null | undefined): number => (b ? b.owned.length + b.forAge.length + b.related.length : 0);
+export const briefCount = (b: ProductBrief | null | undefined): number => (b ? new Set([...b.owned, ...b.forAge, ...b.related, ...(b.answers ?? [])].map((n) => n.name)).size : 0);
