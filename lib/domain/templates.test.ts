@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Template } from '@/lib/api/types';
 import { DEFAULT_RFM_CONFIG } from '@/lib/domain/rfm';
 import {
-  audienceOf, brandCounts, emptyForm, emptyText, filterTemplates, formDirty, formOf, insertVar, previewValues, rfmDefaults, toggleAudience,
+  audienceOf, brandCounts, defaultFilter, emptyForm, emptyText, filterTemplates, formDirty, formOf, insertVar, kindCounts, kindOf, previewValues, rfmDefaults, toggleAudience,
   usageFor, validateTemplateForm,
 } from './templates';
 
@@ -67,7 +67,7 @@ describe('templates page', () => {
 
   it('form: empty / from template / dirty / audience toggle / validation', () => {
     const e = emptyForm('hosttail');
-    expect(e).toEqual({ id: null, brand: 'hosttail', name: '', body: '', active: true, audience: ['customer', 'new_lead'], updatedAt: null });
+    expect(e).toEqual({ id: null, brand: 'hosttail', name: '', body: '', active: true, audience: ['customer', 'new_lead'], kind: 'message', updatedAt: null });
     const f = formOf(TS[0]);
     expect(f).toMatchObject({ id: 'b2', brand: 'bebeplay', active: false, audience: ['customer'] });
     expect(formDirty(f, f)).toBe(false);
@@ -82,5 +82,27 @@ describe('templates page', () => {
     expect(validateTemplateForm({ ...e, name: 'x'.repeat(101), body: 'y' })).toBe('ชื่อ template ยาวเกิน 100 ตัวอักษร');
     expect(validateTemplateForm({ ...e, name: 'x', body: 'y'.repeat(2001) })).toBe('ข้อความยาวเกิน 2000 ตัวอักษร');
     expect(validateTemplateForm({ ...e, name: 'x', body: 'y' })).toBeNull();
+  });
+});
+
+describe('template kinds (Template โปรโมชั่น tab)', () => {
+  const T = (over: Partial<Template>): Template => ({ id: 'x', brand: 'bebeplay', name: 'n', body: 'b', active: true, audience: ['customer'], updated_at: null, ...over });
+  it('kindOf defaults to message, kindCounts and the kind filter split the two tabs', () => {
+    const ts = [T({ id: 'a' }), T({ id: 'b', kind: 'promo', name: 'ส่วนลด15%' }), T({ id: 'c', kind: 'message' })];
+    expect(ts.map(kindOf)).toEqual(['message', 'promo', 'message']);
+    expect(kindCounts(ts)).toEqual({ message: 2, promo: 1 });
+    expect(filterTemplates(ts, { ...defaultFilter('all'), kind: 'promo' }).map((t) => t.id)).toEqual(['b']);
+    expect(filterTemplates(ts, { ...defaultFilter('all'), kind: 'message' }).map((t) => t.id).sort()).toEqual(['a', 'c']);
+    expect(filterTemplates(ts, defaultFilter('all'))).toHaveLength(3);
+    expect(emptyText([T({ id: 'a' })], { ...defaultFilter('all'), kind: 'promo' })).toBe('ยังไม่มี template โปรโมชั่น');
+    expect(emptyText([T({ id: 'a' })], { ...defaultFilter('hosttail'), kind: 'promo' })).toBe('ยังไม่มี template โปรโมชั่น ของ Hosttail');
+  });
+  it('forms carry the kind: new forms take the tab kind, formOf reads it, and changing it is dirty', () => {
+    expect(emptyForm('bebeplay').kind).toBe('message');
+    expect(emptyForm('bebeplay', 'promo').kind).toBe('promo');
+    expect(formOf(T({ kind: 'promo' })).kind).toBe('promo');
+    expect(formOf(T({})).kind).toBe('message');
+    const base = emptyForm('bebeplay');
+    expect(formDirty({ ...base, kind: 'promo' }, base)).toBe(true);
   });
 });

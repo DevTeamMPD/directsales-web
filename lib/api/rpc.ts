@@ -119,7 +119,8 @@ export const getTemplates = (brand: Brand | null, audience?: TemplateAudience) =
   call<Template[]>('dsales_templates_list', { p_brand: brand || null, ...(audience ? { p_audience: audience } : {}) });
 export const saveTemplate = (t: TemplateInput) =>
   call<Template>('dsales_template_save', {
-    p_id: t.id, p_brand: t.brand, p_name: t.name.trim(), p_body: t.body, p_active: t.active, p_audience: t.audience,
+    p_id: t.id, p_brand: t.brand, p_name: t.name.trim(), p_body: t.body, p_active: t.active, p_audience: t.audience, // ส่ง p_kind เฉพาะโปร: template ข้อความยังบันทึกได้กับ DB ที่ยังไม่มี 20261222150000 (ไม่ส่ง = สร้างเป็น message / แก้คงค่าเดิม)
+    ...(t.kind === 'promo' ? { p_kind: 'promo' } : {}),
   });
 export const getTemplateUsage = () => call<TemplateUsage[]>('dsales_template_usage', {});
 /** forUser = หัวหน้าส่งในนามเซลล์คนนั้น (กติกาเหมือนเซลล์ส่งเอง, จองลูกค้าในถังให้เซลล์) */

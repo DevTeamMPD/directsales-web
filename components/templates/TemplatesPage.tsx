@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { errorMessage } from '@/lib/api/errors';
 import { getTemplateUsage, getTemplates, saveTemplate } from '@/lib/api/rpc';
-import type { Template, TemplateUsage } from '@/lib/api/types';
+import type { Template, TemplateKind, TemplateUsage } from '@/lib/api/types';
 import { BRAND, FIXTURE_NO_WRITE } from '@/lib/constants';
 import { pageBrand } from '@/lib/domain/brand';
 import { upsertTemplate } from '@/lib/domain/outreach';
 import {
-  brandCounts, defaultFilter, emptyForm, filterTemplates, formDirty, formOf, validateTemplateForm, type BrandScope, type TemplateFilter, type TplForm,
+  brandCounts, defaultFilter, emptyForm, filterTemplates, formDirty, formOf, KIND_LABEL, kindCounts, kindOf, KINDS, validateTemplateForm, type BrandScope, type TemplateFilter, type TplForm,
 } from '@/lib/domain/templates';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
 import { TemplateEditor } from './TemplateEditor';
@@ -38,6 +38,8 @@ export function TemplatesPage() {
   const [form, setForm] = useState<TplForm>(base);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
+  // แท็บ Template ข้อความ / Template โปรโมชั่น — ล็อกอินจริงเท่านั้น (โหมด fixture ไม่มี kind และ e2e เทียบภาพหน้าเดิม)
+  const [kind, setKind] = useState<TemplateKind>('message');
   const [formErr, setFormErr] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -70,12 +72,14 @@ export function TemplatesPage() {
 
   const all = useMemo(() => (live ? liveList : outreachDemo?.templates ?? []), [live, liveList, outreachDemo]);
   const usage = useMemo(() => (live ? liveUsage : outreachDemo?.usage ?? []), [live, liveUsage, outreachDemo]);
-  const list = useMemo(() => filterTemplates(all ?? [], filter), [all, filter]);
-  const counts = useMemo(() => brandCounts(all ?? []), [all]);
+  const inKind = useMemo(() => (live ? (all ?? []).filter((t) => kindOf(t) === kind) : all ?? []), [all, kind, live]);
+  const list = useMemo(() => filterTemplates(all ?? [], live ? { ...filter, kind } : filter), [all, filter, kind, live]);
+  const counts = useMemo(() => brandCounts(inKind), [inKind]);
+  const kinds = useMemo(() => kindCounts(all ?? []), [all]);
 
   function apply(p: Pending) {
     const t = p.kind === 'open' ? (all ?? []).find((x) => x.id === p.id) : undefined;
-    const next = t ? formOf(t) : emptyForm(filter.brand === 'all' ? form.brand : filter.brand);
+    const next = t ? formOf(t) : emptyForm(filter.brand === 'all' ? form.brand : filter.brand, live ? kind : 'message');
     setBase(next);
     setForm(next);
     setFormErr('');
@@ -114,7 +118,7 @@ export function TemplatesPage() {
         setBase(next);
         setForm(next);
         setPending(null);
-        toast(form.id ? 'บันทึก template แล้ว' : 'สร้าง template แล้ว');
+        toast(form.id ? 'บันทึก template แล้ว' : form.kind === 'promo' ? 'สร้าง template โปรโมชั่นแล้ว · AI จะใช้เสนอลูกค้าทันที' : 'สร้าง template แล้ว');
       } catch (e) {
         toastError(e);
       } finally {
@@ -125,6 +129,18 @@ export function TemplatesPage() {
 
   return (
     <div className={`tpl-page${open ? ' editing' : ''}`} id="tpl-page">
+      {live ? (
+        <>
+          <div className="seg tpl-kinds" id="tpl-kind" role="tablist" aria-label="ชนิด template">
+            {KINDS.map((k) => (
+              <button key={k} type="button" role="tab" data-tpl-kind={k} aria-selected={kind === k} className={kind === k ? 'active' : ''} onClick={() => { if (k !== kind && !formDirty(form, base)) { setKind(k); setOpen(false); } else if (k !== kind) { toast('บันทึกหรือยกเลิกการแก้ไขก่อนเปลี่ยนแท็บ'); } }}>
+                {KIND_LABEL[k]} <span className="count">{kinds[k]}</span>
+              </button>
+            ))}
+          </div>
+          {kind === 'promo' ? <p className="help" id="tpl-promo-help">โปรโมชั่นที่เปิดใช้ในแท็บนี้ AI จะนำไปเสนอลูกค้าในข้อความที่ร่าง และเลียนสำนวนของข้อความ · เขียนเงื่อนไขให้ครบ (ส่วนลด ยอดขั้นต่ำ ระยะเวลา) · ปิดใช้เมื่อโปรหมดอายุ</p> : null}
+        </>
+      ) : null}
       <div className="tpl-head">
         <div className="seg" id="tpl-scope" role="group" aria-label="แบรนด์">
           {SCOPES.map((b) => (
@@ -133,7 +149,7 @@ export function TemplatesPage() {
             </button>
           ))}
         </div>
-        <button type="button" className="btn primary" id="tpl-new" onClick={() => request({ kind: 'new' })}>+ สร้าง template</button>
+        <button type="button" className="btn primary" id="tpl-new" onClick={() => request({ kind: 'new' })}>{live && kind === 'promo' ? '+ สร้างโปรโมชั่น' : '+ สร้าง template'}</button>
       </div>
       {err ? <div className="login-err">{err}</div> : null}
       <div className="tpl-grid">

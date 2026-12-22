@@ -64,12 +64,16 @@ export interface DraftContext {
   style?: string[];
   /** dsales_ai_draft_insights — route เติมให้ อ่านไม่ได้ = ไม่มี */
   insights?: DraftInsights | null;
+  /** โปรโมชั่นที่เปิดใช้ของแบรนด์ (แท็บ Template โปรโมชั่น, dsales_ai_draft_promos) — route เติมให้ */
+  promos?: Array<{ name: string; body: string }>;
   /** ข้อมูลสินค้าจากแคตตาล็อกของแบรนด์ (productBrief) — route เติมให้ */
   products?: ProductBrief | null;
 }
 /** ผลที่ AI ตอบ (ตรวจด้วย schema ที่ route) */
 export interface DraftResult {
   should_send: boolean; summary: string[]; offer: string; draft: string; reason: string;
+  /** ชื่อโปรโมชั่น (จากแท็บ Template โปรโมชั่น) ที่ข้อความนี้เสนอ ('' = ไม่ได้เสนอโปร) */
+  promo: string;
   /** สิ่งที่เซลล์ต้องเช็กเองก่อนส่ง เพราะข้อมูลที่มีตอบคำถามของลูกค้าไม่ได้ ('' = ไม่มี) */
   need: string;
 }
@@ -82,7 +86,7 @@ export interface DraftResponse {
   replyHour: number | null;
   /** บรรทัดเรื่องสต็อกให้เซลล์เห็น (stockLines) */
   stock: string[];
-  used: { chat: number; buys: number; logs: number; cdp: boolean; rfm: string | null; noOutreach: boolean; style: number; insights: boolean; catalog: number };
+  used: { chat: number; buys: number; logs: number; cdp: boolean; rfm: string | null; noOutreach: boolean; style: number; insights: boolean; catalog: number; promos: number };
 }
 
 export const DRAFT_SYSTEM_PROMPT = `คุณเป็นผู้ช่วยเซลล์ Direct Sale ของ MPD Group (แบรนด์ Bebeplay = สินค้าแม่และเด็ก, Hosttail = สินค้าสัตว์เลี้ยง)
@@ -92,6 +96,17 @@ export const DRAFT_SYSTEM_PROMPT = `คุณเป็นผู้ช่วย�
 summary = 2–4 ข้อ ข้อละ 1 ประโยคสั้น ให้เซลล์เห็นภาพลูกค้า: ซื้ออะไรเป็นประจำ/ล่าสุดเมื่อไร, คุยค้างเรื่องอะไร, ลูกค้าเคยบอกความต้องการหรือข้อกังวลอะไร (ไม่มีข้อมูลด้านไหนไม่ต้องเขียนด้านนั้น)
 offer = สินค้าหรือประเด็นเดียวที่ข้อความนี้เสนอ เขียนสั้น ๆ ไม่เกิน 1 บรรทัด (เช่น "ทรายแมว 10 ลิตร — ถึงรอบซื้อซ้ำ")
 reason = 1 ประโยค ว่าทำไมประเด็นนี้มีโอกาสขายได้มากที่สุดสำหรับลูกค้าคนนี้ อ้างวันที่ของแชต/บิลที่ใช้
+
+promo = ชื่อโปรโมชั่นที่ข้อความนี้เสนอ คัดลอกชื่อจาก "โปรโมชั่นที่ใช้ได้ตอนนี้" ตามตัวอักษร ไม่ได้เสนอโปรให้เป็น ""
+
+การเสนอโปรโมชั่น (เมื่อมี "โปรโมชั่นที่ใช้ได้ตอนนี้"):
+- ทุกข้อความต้องเสนอโปร 1 โปรจากรายการนั้น เลือกโปรที่เข้ากับสินค้าหรือประเด็นที่ทักมากที่สุด (มีโปรเดียวก็ใช้โปรนั้น)
+- ลำดับในข้อความ: เปิดด้วยเรื่องของลูกค้าคนนี้ (หรือตอบคำถามค้างก่อน) → เสนอโปรเป็นของขวัญ/สิทธิพิเศษสำหรับลูกค้า → ปิดด้วยคำชวนที่ตอบง่าย
+- เงื่อนไขของโปรต้องตรงตามตัวอักษรและครบ: ส่วนลดกี่ % ยอดขั้นต่ำ ส่งฟรีหรือไม่ ระยะเวลาใช้สิทธิ์ ห้ามเพิ่ม ลด หรือเปลี่ยนตัวเลข ห้ามรวมสองโปร
+- **สำนวน: เขียนให้เหมือนข้อความโปรต้นแบบ** น่ารัก อ่อนโยน ใส่ใจ เหมือนแอดมินคนเดิม: คำเรียกลูกค้า (เช่น "คุณแม่") คำลงท้าย (น้า / นะคะ / ค่า) อีโมจิ การขึ้นบรรทัดใหม่เป็นช่วงสั้น ๆ และความรู้สึกว่าเป็นสิทธิพิเศษเฉพาะคนนี้ — เลียนสำนวน ไม่ลอกทั้งข้อความ และไม่คงตัวแปรในวงเล็บปีกกาไว้
+- ข้อความที่มีโปรยาวได้ถึง ${DRAFT_ANSWER_MAX_CHARS} ตัวอักษร และขึ้นบรรทัดใหม่ได้ถึง 6 ครั้ง
+- ไม่เสนอโปรเมื่อ: should_send = false / ข้อความเป็นการขอโทษหรือแก้ปัญหาให้ลูกค้าเป็นหลัก / ลูกค้าเพิ่งได้รับโปรเดียวกันใน "ข้อความที่ระบบส่งไปแล้ว" ไม่เกิน 7 วัน (ให้เตือนสั้น ๆ ว่าสิทธิ์ยังใช้ได้แทนการเสนอซ้ำทั้งก้อน)
+- ถ้าไม่มี "โปรโมชั่นที่ใช้ได้ตอนนี้" ให้ใช้กติกาเดิม: เว้น ${PROMO_SLOT}
 
 need = สิ่งที่เซลล์ต้องหาคำตอบเองก่อนส่ง เมื่อลูกค้าถามแล้วข้อมูลที่มีตอบไม่ได้ (เช่น "น้ำหนักตัวเครื่องของรุ่น X — ไม่มีในข้อมูลสินค้า") ไม่มีให้เป็น ""
 
@@ -129,7 +144,7 @@ need = สิ่งที่เซลล์ต้องหาคำตอบเ�
 - เรื่องจริงจัง (ขอโทษ ตอบคำถามเรื่องความปลอดภัย การรับน้ำหนัก) ยังน่ารักได้ แต่ไม่ใช้อีโมจิหัวเราะหรือล้อเล่น และตัวเลขต้องชัดเจน
 - เปิดด้วยเรื่องที่เกี่ยวกับลูกค้าคนนี้จริง ๆ จากข้อมูล (ของที่เคยซื้อ เรื่องที่เคยถามแล้วยังค้าง ลูกหรือสัตว์เลี้ยงที่ลูกค้าลงทะเบียนไว้) แล้วปิดด้วยคำถามสั้น ๆ ที่ตอบง่าย 1 ข้อ
 - ห้ามแต่งราคา ส่วนลด โปรโมชัน ของแถม โค้ด จำนวนสต็อก วันจัดส่ง หรือคุณสมบัติสินค้าที่ไม่มีในข้อมูล
-- โปร: ถ้า "ข้อความที่หัวหน้าอนุมัติ" มีโปรที่ตรงกับสินค้าที่เสนอ ใช้รายละเอียดโปรจากข้อความนั้นได้ตามตัวอักษร (ไม่ลอกทั้งข้อความ และไม่คงตัวแปรในวงเล็บปีกกาไว้) ถ้าไม่มีโปรที่ตรง ให้ใส่ ${PROMO_SLOT} ไว้ตรงนั้น 1 ครั้ง (เซลล์จะเติมเอง)
+- โปร: แหล่งเดียวของโปรคือ "โปรโมชั่นที่ใช้ได้ตอนนี้" (ดูหัวข้อการเสนอโปรโมชั่น) · "ข้อความที่หัวหน้าอนุมัติ" ใช้ดูสำนวนเท่านั้น ห้ามนำตัวเลขโปรจากที่นั่นมาใช้ · ไม่มีโปรในรายการเลย ให้ใส่ ${PROMO_SLOT} ไว้ตรงนั้น 1 ครั้ง (เซลล์จะเติมเอง)
 - อย่าซ้ำกับ "ข้อความที่ระบบส่งไปแล้ว": ถ้าเคยส่งประเด็นเดียวกันแล้วลูกค้าไม่ตอบ ให้เปลี่ยนประเด็นหรือเปลี่ยนมุม
 - ห้ามเอ่ยสิ่งที่ทำให้ลูกค้ารู้สึกถูกติดตาม: แต้มสะสม ยอดซื้อรวม จำนวนวันที่ไม่ได้ซื้อ ชื่อกลุ่มลูกค้า วันเกิดเต็ม ๆ เบอร์โทร
 - ชื่อเล่นของลูก / ชื่อสัตว์เลี้ยง ใช้ได้อย่างเป็นธรรมชาติไม่เกิน 1 ครั้ง อายุลูกใช้เลือกสินค้าที่เหมาะกับวัยเท่านั้น ไม่ต้องบอกอายุในข้อความ
@@ -210,6 +225,10 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
     lines.push('ข้อมูลสินค้าสำหรับตอบคำถาม (รายละเอียดเต็มจากแบรนด์ — ใช้ตอบคำถามของลูกค้าได้ตามตัวอักษร):');
     for (const n of pb.answers) lines.push(`【${n.name}】 วัยที่เหมาะ: ${n.age}\n${n.desc}`);
   }
+  if (c.promos?.length) {
+    lines.push('โปรโมชั่นที่ใช้ได้ตอนนี้ (จากแท็บ Template โปรโมชั่น — เสนอ 1 โปร และเลียนสำนวนของข้อความนี้):');
+    for (const pr of c.promos) lines.push(`【${pr.name}】\n${pr.body}`);
+  }
   const style = (c.style ?? []).map((t) => maskDigits(t.trim())).filter(Boolean).slice(0, STYLE_MAX);
   if (style.length) {
     lines.push('ตัวอย่างสำนวนของเซลล์ (พิมพ์กับลูกค้ารายอื่น — ใช้เลียนวิธีพูดเท่านั้น):');
@@ -245,11 +264,12 @@ export function buildDraftPrompt(c: DraftContext, tone: DraftTone): string {
 export function guardDraft(c: Pick<DraftContext, 'rfm'>, r: DraftResult): DraftResult {
   const summary = r.summary.map((s) => s.trim()).filter(Boolean).slice(0, 4);
   const offer = (r.offer ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const promo = (r.promo ?? '').replace(/\s+/g, ' ').trim().slice(0, 100);
   const need = (r.need ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  if (c.rfm?.noOutreach) return { should_send: false, summary, offer: '', need: '', draft: '', reason: `กลุ่มลูกค้า ${c.rfm.key ?? ''} ตั้งไว้ว่าไม่ส่งข้อความ`.replace('  ', ' ') };
+  if (c.rfm?.noOutreach) return { should_send: false, summary, offer: '', promo: '', need: '', draft: '', reason: `กลุ่มลูกค้า ${c.rfm.key ?? ''} ตั้งไว้ว่าไม่ส่งข้อความ`.replace('  ', ' ') };
   const draft = r.draft.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, DRAFT_MAX_CHARS * 2);
-  if (!r.should_send || !draft) return { should_send: false, summary, offer: '', need, draft: '', reason: r.reason.trim() || 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' };
-  return { should_send: true, summary, offer, need, draft, reason: r.reason.trim() };
+  if (!r.should_send || !draft) return { should_send: false, summary, offer: '', promo: '', need, draft: '', reason: r.reason.trim() || 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' };
+  return { should_send: true, summary, offer, promo, need, draft, reason: r.reason.trim() };
 }
 
 /** ช่อง [ ... ] ที่ยังไม่ได้เติมในข้อความ (เช่น [โปรปัจจุบัน]) — ต้องเติมหรือลบก่อนส่ง */
@@ -265,6 +285,7 @@ export function usedText(u: DraftResponse['used']): string {
     u.rfm ? `กลุ่ม ${u.rfm}` : '',
     u.insights ? 'รอบซื้อ/สินค้าที่เกี่ยวข้อง' : '',
     u.catalog ? `แคตตาล็อกสินค้า ${u.catalog} รายการ` : '',
+    u.promos ? `โปรโมชั่น ${u.promos} รายการ` : '',
     u.style ? `สำนวนเซลล์ ${u.style} ประโยค` : '',
   ].filter(Boolean);
   return `AI อ่านจาก: ${parts.join(' · ')}`;

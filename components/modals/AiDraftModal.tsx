@@ -72,7 +72,7 @@ export function AiDraftModal({ id }: { id: string }) {
             ) : null}
             {res.result.should_send ? (
               <>
-                {res.result.offer ? <div className="ai-draft-offer" id="ad-offer"><b>แนะนำเสนอ</b> {res.result.offer}</div> : null}
+                {res.result.offer ? <div className="ai-draft-offer" id="ad-offer"><b>แนะนำเสนอ</b> {res.result.offer}{res.result.promo ? <span id="ad-promo"> · โปร: {res.result.promo}</span> : null}</div> : null}
                 <div className="field">
                   <label>โทนข้อความ</label>
                   <div className="seg" id="ad-tone">

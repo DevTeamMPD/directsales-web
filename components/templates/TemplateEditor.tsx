@@ -50,7 +50,7 @@ export function TemplateEditor({ form, onChange, usage, pending, onDiscard, onKe
   return (
     <form className="panel tpl-editor" id="tpl-form" noValidate onSubmit={(e) => { e.preventDefault(); onSave(); }}>
       <div className="panel-h">
-        <h2>{form.id ? 'แก้ไข template' : 'สร้าง template ใหม่'}</h2>
+        <h2>{form.kind === 'promo' ? (form.id ? 'แก้ไขโปรโมชั่น' : 'สร้างโปรโมชั่นใหม่') : form.id ? 'แก้ไข template' : 'สร้าง template ใหม่'}</h2>
         {form.id && form.updatedAt ? <span className="sub">แก้ล่าสุด {stamp(form.updatedAt)}</span> : null}
         <button type="button" className="icon-btn tpl-close" aria-label="ปิด" onClick={onCancel}>✕</button>
       </div>

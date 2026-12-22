@@ -119,6 +119,15 @@ describe('AI draft message', () => {
     expect(DRAFT_SYSTEM_PROMPT).toContain('ช่วงเก่า (เกิน 45 วัน)');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามแตะเรื่องเดิม');
   });
+  it('buildDraftPrompt lists the active promotions, and the system prompt makes them the only promo source', () => {
+    const p = buildDraftPrompt(ctx({ promos: [{ name: 'Hosttail ส่วนลด15%', body: '🐾 คิดถึงนะคะ\n🎁 รับส่วนลดทันที 15% เมื่อช้อปครบ 1,000 บาท' }] }), 'friendly');
+    expect(p).toContain('โปรโมชั่นที่ใช้ได้ตอนนี้ (จากแท็บ Template โปรโมชั่น — เสนอ 1 โปร และเลียนสำนวนของข้อความนี้):\n【Hosttail ส่วนลด15%】\n🐾 คิดถึงนะคะ\n🎁 รับส่วนลดทันที 15% เมื่อช้อปครบ 1,000 บาท');
+    expect(buildDraftPrompt(ctx({ promos: [] }), 'friendly')).not.toContain('โปรโมชั่นที่ใช้ได้ตอนนี้');
+    expect(buildDraftPrompt(ctx(), 'friendly')).not.toContain('โปรโมชั่นที่ใช้ได้ตอนนี้');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ทุกข้อความต้องเสนอโปร 1 โปร');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเพิ่ม ลด หรือเปลี่ยนตัวเลข');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('เขียนให้เหมือนข้อความโปรต้นแบบ');
+  });
   it('replyWindowText gives a two-hour window and wraps past midnight', () => {
     expect(replyWindowText(20)).toBe('ลูกค้ามักตอบแชตช่วง 20:00–22:00');
     expect(replyWindowText(23)).toBe('ลูกค้ามักตอบแชตช่วง 23:00–01:00');
@@ -127,22 +136,22 @@ describe('AI draft message', () => {
     expect(replyWindowText(24)).toBe('');
   });
   it('guardDraft blocks no-outreach groups and empty drafts, and tidies the text', () => {
-    const ok = guardDraft(ctx(), { should_send: true, summary: [' a ', '', 'b', 'c', 'd', 'e'], offer: '  ทรายแมว \n ถึงรอบ ', need: ' เช็กสี ', draft: '  สวัสดีค่ะ  \n\n\n\nสนใจไหมคะ ', reason: ' r ' });
-    expect(ok).toEqual({ should_send: true, summary: ['a', 'b', 'c', 'd'], offer: 'ทรายแมว ถึงรอบ', need: 'เช็กสี', draft: 'สวัสดีค่ะ\n\nสนใจไหมคะ', reason: 'r' });
-    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: 'x', need: '', draft: '  ', reason: '' })).toMatchObject({ should_send: false, offer: '', draft: '', reason: 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' });
-    expect(guardDraft(ctx(), { should_send: false, summary: ['x'], offer: 'x', need: 'n', draft: 'ทัก', reason: 'ลูกค้าแจ้งเคลม' })).toEqual({ should_send: false, summary: ['x'], offer: '', need: 'n', draft: '', reason: 'ลูกค้าแจ้งเคลม' });
-    const no = guardDraft({ rfm: { ...ctx().rfm!, noOutreach: true } }, { should_send: true, summary: [], offer: 'x', need: '', draft: 'ทัก', reason: 'r' });
+    const ok = guardDraft(ctx(), { should_send: true, summary: [' a ', '', 'b', 'c', 'd', 'e'], offer: '  ทรายแมว \n ถึงรอบ ', promo: ' ส่วนลด15% ', need: ' เช็กสี ', draft: '  สวัสดีค่ะ  \n\n\n\nสนใจไหมคะ ', reason: ' r ' });
+    expect(ok).toEqual({ should_send: true, summary: ['a', 'b', 'c', 'd'], offer: 'ทรายแมว ถึงรอบ', promo: 'ส่วนลด15%', need: 'เช็กสี', draft: 'สวัสดีค่ะ\n\nสนใจไหมคะ', reason: 'r' });
+    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: 'x', promo: 'p', need: '', draft: '  ', reason: '' })).toMatchObject({ should_send: false, offer: '', promo: '', draft: '', reason: 'AI ไม่แนะนำให้ส่งข้อความตอนนี้' });
+    expect(guardDraft(ctx(), { should_send: false, summary: ['x'], offer: 'x', promo: 'p', need: 'n', draft: 'ทัก', reason: 'ลูกค้าแจ้งเคลม' })).toEqual({ should_send: false, summary: ['x'], offer: '', promo: '', need: 'n', draft: '', reason: 'ลูกค้าแจ้งเคลม' });
+    const no = guardDraft({ rfm: { ...ctx().rfm!, noOutreach: true } }, { should_send: true, summary: [], offer: 'x', promo: '', need: '', draft: 'ทัก', reason: 'r' });
     expect(no.should_send).toBe(false);
     expect(no.reason).toContain('Loyal');
-    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: '', need: '', draft: 'ก'.repeat(2000), reason: '' }).draft).toHaveLength(800);
+    expect(guardDraft(ctx(), { should_send: true, summary: [], offer: '', promo: '', need: '', draft: 'ก'.repeat(2000), reason: '' }).draft).toHaveLength(800);
   });
   it('openSlots finds unfilled [..] slots once each', () => {
     expect(openSlots(`ของเข้าแล้วค่ะ ${PROMO_SLOT} สนใจไหมคะ ${PROMO_SLOT} [ชื่อสินค้า]`)).toEqual([PROMO_SLOT, '[ชื่อสินค้า]']);
     expect(openSlots('ไม่มีช่อง')).toEqual([]);
   });
   it('usedText / isDraftTone / system prompt carry the promo slot rule', () => {
-    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14, insights: true, catalog: 3 })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · รอบซื้อ/สินค้าที่เกี่ยวข้อง · แคตตาล็อกสินค้า 3 รายการ · สำนวนเซลล์ 14 ประโยค');
-    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0, insights: false, catalog: 0 })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
+    expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14, insights: true, catalog: 3, promos: 1 })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · รอบซื้อ/สินค้าที่เกี่ยวข้อง · แคตตาล็อกสินค้า 3 รายการ · โปรโมชั่น 1 รายการ · สำนวนเซลล์ 14 ประโยค');
+    expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0, insights: false, catalog: 0, promos: 0 })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
     expect(isDraftTone('short')).toBe(true);
     expect(isDraftTone('rude')).toBe(false);
     expect(DRAFT_SYSTEM_PROMPT).toContain(PROMO_SLOT);

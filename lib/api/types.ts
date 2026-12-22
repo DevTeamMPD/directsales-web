@@ -150,8 +150,10 @@ export type WorkerState = 'running' | 'paused' | 'needs_login' | 'stopped';
 
 /** template ใช้กับ: customer = Direct Sale (ลูกค้าเก่า), new_lead = แท็บลูกค้าใหม่ (20261217100000) */
 export type TemplateAudience = 'customer' | 'new_lead';
-export interface Template { id: string; brand: Brand; name: string; body: string; active: boolean; audience: TemplateAudience[]; updated_at: string | null }
-export interface TemplateInput { id: string | null; brand: Brand; name: string; body: string; active: boolean; audience: TemplateAudience[] }
+/** message = ข้อความทั่วไป · promo = โปรโมชั่นที่ AI ใช้เสนอลูกค้า (แท็บ Template โปรโมชั่น) */
+export type TemplateKind = 'message' | 'promo';
+export interface Template { id: string; brand: Brand; name: string; body: string; active: boolean; audience: TemplateAudience[]; kind?: TemplateKind; updated_at: string | null }
+export interface TemplateInput { id: string | null; brand: Brand; name: string; body: string; active: boolean; audience: TemplateAudience[]; kind?: TemplateKind }
 /** แถวของ dsales_template_usage (หัวหน้า): จำนวนชุดส่งทุก kind + ใช้ล่าสุด · template ที่ไม่เคยใช้ไม่อยู่ในรายการ */
 export interface TemplateUsage { template_id: string; batches: number | string; last_used_at: string | null }
 export interface PreviewRow {

@@ -23,6 +23,7 @@ const Result = z.object({
   should_send: z.boolean(),
   summary: z.array(z.string()),
   offer: z.string(),
+  promo: z.string(),
   need: z.string(),
   draft: z.string(),
   reason: z.string(),
@@ -94,6 +95,15 @@ export async function POST(req: Request) {
       removed: Array.from(new Set([...(stockSummary?.removed ?? []), ...applied.summary.removed])), low: applied.summary.low, push: applied.summary.push,
     };
   }
+  // โปรโมชั่นที่เปิดใช้ (แท็บ Template โปรโมชั่น): แหล่งเดียวของโปรที่ AI เสนอได้ + ต้นแบบสำนวน · อ่านไม่ได้ = ไม่มีโปร (เว้น [โปรปัจจุบัน])
+  const promoRes = await db.rpc('dsales_ai_draft_promos', { p_lead: body.leadId });
+  c.promos = Array.isArray(promoRes.data)
+    ? (promoRes.data as Array<{ name?: unknown; body?: unknown }>).filter((p): p is { name: string; body: string } => typeof p.name === 'string' && typeof p.body === 'string')
+    : [];
+  if (c.insights && c.promos.length) {
+    const names = new Set(c.promos.map((p) => p.name));
+    c.insights.approved = c.insights.approved.filter((t) => !names.has(t.name));
+  }
   c.style = Array.isArray(styleRes.data) ? (styleRes.data as unknown[]).filter((x): x is string => typeof x === 'string') : [];
 
   try {
@@ -116,7 +126,7 @@ export async function POST(req: Request) {
     }
     const out: DraftResponse = {
       result, tone, threadDays: threadDays(c.chat, c.today), replyHour: c.insights?.replyHour ?? null, stock: stockLines(stockSummary),
-      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights), catalog: briefCount(c.products) },
+      used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights), catalog: briefCount(c.products), promos: c.promos.length },
     };
     return Response.json(out, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
