@@ -1,7 +1,7 @@
 /*
  * Design tokens for MPD Direct Sale — formal theme (2026-12, design canvas "แบบทางการ").
  * Components use these variables only, never a hex value.
- * Navy primary, square corners, restrained status colours. Dark values are derived from the light ones.
+ * Soft-yellow primary (2026-12-23), cream sidebar, square corners, restrained status colours. Dark values are derived from the light ones.
  */
 :root {
   /* surfaces + text */
@@ -18,21 +18,21 @@
   --muted: #566273;
 
   /* primary */
-  --accent: #1D3F6E;
-  --accent-strong: #1D3F6E;
-  --accent-soft: #E8EEF6;
-  --accent-fg: #FFFFFF;
-  --avatar-bg: #DCE5F1;
+  --accent: #E8BD3C;        /* soft yellow: fills only (buttons, bars, switches) — never text on white */
+  --accent-strong: #6F5200; /* the yellow as text / links on light surfaces */
+  --accent-soft: #FBF3D6;
+  --accent-fg: #2A2000;     /* text on the yellow fill */
+  --avatar-bg: #F3E4A8;
 
-  /* sidebar (navy) */
-  --side-bg: #0F2440;
-  --side-fg: #C7D2E1;
-  --side-muted: #7F92AD;
-  --side-hover: rgba(255, 255, 255, .06);
-  --side-active: rgba(255, 255, 255, .10);
-  --side-active-fg: #FFFFFF;
-  --side-rule: #E3B341;     /* marker of the open page */
-  --side-line: rgba(255, 255, 255, .10);
+  /* sidebar (cream) */
+  --side-bg: #FBF4DC;
+  --side-fg: #4A3F1D;
+  --side-muted: #7A6A35;
+  --side-hover: rgba(111, 82, 0, .07);
+  --side-active: rgba(232, 189, 60, .38);
+  --side-active-fg: #2A2000;
+  --side-rule: #C99700;     /* marker of the open page */
+  --side-line: rgba(111, 82, 0, .16);
 
   /* lead status chips (dsales_leads.status) */
   --grey: #4A5666;    --grey-soft: #ECEFF3;    /* new */
@@ -84,8 +84,8 @@
     --bg: #0F1420; --surface: #171D29; --surface-2: #1C2331; --fill: #222A38; --fill-2: #262E3C;
     --border: #2A3242; --border-strong: #364052; --divider: #222A38;
     --fg: #E5E9F1; --fg-2: #C3CAD6; --muted: #9AA4B5;
-    --accent: #5B8FD6; --accent-strong: #A9C6F2; --accent-soft: #1B2C4A; --accent-fg: #FFFFFF; --avatar-bg: #1B2C4A;
-    --side-bg: #0B1626; --side-fg: #C3CAD6; --side-muted: #8492A8; --side-hover: rgba(255, 255, 255, .06); --side-active: rgba(255, 255, 255, .10);
+    --accent: #E3B341; --accent-strong: #F2D27A; --accent-soft: #3A2F10; --accent-fg: #2A2000; --avatar-bg: #3A2F10;
+    --side-bg: #15130D; --side-fg: #D6CFB8; --side-muted: #9A9070; --side-hover: rgba(255, 255, 255, .06); --side-active: rgba(227, 179, 65, .18);
     --side-active-fg: #FFFFFF; --side-rule: #E3B341; --side-line: rgba(255, 255, 255, .10);
     --grey: #C3CAD6; --grey-soft: #262E3C; --info: #8AB6FF; --info-soft: #1B2C4A;
     --warn: #F5B266; --warn-soft: #3A2A14; --ok: #6FD69A; --ok-soft: #16321F;
@@ -107,8 +107,8 @@
   --bg: #0F1420; --surface: #171D29; --surface-2: #1C2331; --fill: #222A38; --fill-2: #262E3C;
   --border: #2A3242; --border-strong: #364052; --divider: #222A38;
   --fg: #E5E9F1; --fg-2: #C3CAD6; --muted: #9AA4B5;
-  --accent: #5B8FD6; --accent-strong: #A9C6F2; --accent-soft: #1B2C4A; --accent-fg: #FFFFFF; --avatar-bg: #1B2C4A;
-    --side-bg: #0B1626; --side-fg: #C3CAD6; --side-muted: #8492A8; --side-hover: rgba(255, 255, 255, .06); --side-active: rgba(255, 255, 255, .10);
+  --accent: #E3B341; --accent-strong: #F2D27A; --accent-soft: #3A2F10; --accent-fg: #2A2000; --avatar-bg: #3A2F10;
+    --side-bg: #15130D; --side-fg: #D6CFB8; --side-muted: #9A9070; --side-hover: rgba(255, 255, 255, .06); --side-active: rgba(227, 179, 65, .18);
     --side-active-fg: #FFFFFF; --side-rule: #E3B341; --side-line: rgba(255, 255, 255, .10);
   --grey: #C3CAD6; --grey-soft: #262E3C; --info: #8AB6FF; --info-soft: #1B2C4A;
   --warn: #F5B266; --warn-soft: #3A2A14; --ok: #6FD69A; --ok-soft: #16321F;

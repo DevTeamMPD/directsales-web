@@ -17,7 +17,7 @@ a { color: var(--accent-strong); }
 /* ---------- shell ---------- */
 .app { display: flex; height: 100%; }
 .sidebar {
-  width: 232px; flex: none; background: var(--side-bg); color: var(--side-fg);
+  width: 232px; flex: none; background: var(--side-bg); color: var(--side-fg); border-right: 1px solid var(--side-line);
   display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding: 0 0 12px;
 }
 .brand { padding: 16px 18px 14px; border-bottom: 1px solid var(--side-line); }
@@ -335,9 +335,9 @@ th.r, td.r { text-align: right; }
 .feed-ic.call { background: var(--ok-soft); color: var(--ok); }
 .feed-ic.chat { background: var(--info-soft); color: var(--info); }
 .feed-ic.system { background: var(--warn-soft); color: var(--warn); }
-.feed-ic.ai { background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; }
+.feed-ic.ai { background: var(--accent-soft); color: var(--accent-strong); font-size: 11px; font-weight: 700; }
 .tl-ai .tl-note { white-space: pre-wrap; }
-.tag.ai-tag { background: var(--accent-soft); color: var(--accent); font-weight: 600; cursor: help; }
+.tag.ai-tag { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; cursor: help; }
 .tag.ai-tag.warn { background: var(--warn-soft); color: var(--warn); }
 .ai-row .ai-flag { color: var(--warn); }
 .ai-draft { display: flex; flex-direction: column; gap: 12px; }
