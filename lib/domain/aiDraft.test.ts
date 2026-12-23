@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, hasInsights, openSlots, threadDays, threadStage, threadText, THREAD_FRESH_DAYS, THREAD_OLD_DAYS, PROMO_SLOT, replyWindowText, STYLE_MAX, usedText, type DraftInsights, type DraftContext } from './aiDraft';
+import { ageText, buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, isDraftTone, hasInsights, openSlots, threadDays, threadStage, threadText, THREAD_FRESH_DAYS, PROMO_SLOT, replyWindowText, STYLE_MAX, usedText, type DraftInsights, type DraftContext } from './aiDraft';
 
 const ctx = (over: Partial<DraftContext> = {}): DraftContext => ({
   id: 'L1', name: 'ขวัญใจ ศรีสุข', chatName: 'Kwanjai S.', brand: 'hosttail', status: 'callback', callback: '2026-11-03', interest: 'ทรายแมว',
@@ -106,18 +106,21 @@ describe('AI draft message', () => {
     expect(threadDays(chat, '2026-10-12')).toBe(0);
     expect(threadDays([{ at: '2026-11-01 09:00', who: 'แอดมิน' }], '2026-11-04')).toBeNull();
     expect(threadDays([{ at: '2026-12-30 23:50', who: 'ลูกค้า' }], '2027-01-02')).toBe(3);
-    expect([0, THREAD_FRESH_DAYS, THREAD_FRESH_DAYS + 1, THREAD_OLD_DAYS, THREAD_OLD_DAYS + 1, 60].map(threadStage)).toEqual(['fresh', 'fresh', 'mid', 'mid', 'old', 'old']);
+    expect([0, THREAD_FRESH_DAYS, THREAD_FRESH_DAYS + 1, 45, 46, 60].map(threadStage)).toEqual(['fresh', 'fresh', 'late', 'late', 'late', 'late']);
     expect(threadStage(null)).toBeNull();
-    expect(buildDraftPrompt(ctx(), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 23 วันก่อน (ช่วงกลาง)\nแชต เก่า→ใหม่:');
-    expect(buildDraftPrompt(ctx({ today: '2026-12-11' }), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 60 วันก่อน (ช่วงเก่า)');
+    expect(buildDraftPrompt(ctx(), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 23 วันก่อน (ช่วงค้างนาน)\nแชต เก่า→ใหม่:');
+    expect(buildDraftPrompt(ctx({ today: '2026-12-11' }), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 60 วันก่อน (ช่วงค้างนาน)');
     expect(buildDraftPrompt(ctx({ today: '2026-10-14' }), 'friendly')).toContain('ลูกค้าพิมพ์ล่าสุด: 2 วันก่อน (ช่วงใหม่)');
     expect(buildDraftPrompt(ctx({ chat: [] }), 'friendly')).not.toContain('ลูกค้าพิมพ์ล่าสุด');
     expect(threadText(5)).toBe('');
     expect(threadText(null)).toBe('');
-    expect(threadText(23)).toBe('ลูกค้าพิมพ์ล่าสุด 23 วันก่อน — AI ขอโทษสั้น ๆ แล้วตอบเรื่องที่ค้าง');
-    expect(threadText(60)).toContain('นานเกิน 45 วัน');
-    expect(DRAFT_SYSTEM_PROMPT).toContain('ช่วงเก่า (เกิน 45 วัน)');
-    expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามแตะเรื่องเดิม');
+    expect(threadText(23)).toContain('ลูกค้าพิมพ์ล่าสุด 23 วันก่อน');
+    expect(threadText(60)).toContain('ไม่แนบโปร');
+    const withAns = buildDraftPrompt(ctx({ answers: [{ question: 'น้ำหนักตัวเครื่องเท่าไร', answer: '4.2 กก.', at: '2026-11-01' }] }), 'human');
+    expect(withAns).toContain('- ถาม: น้ำหนักตัวเครื่องเท่าไร → ตอบ: 4.2 กก.');
+    expect(buildDraftPrompt(ctx(), 'human')).not.toContain('คำตอบจากเซลล์ (');
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ช่วงค้างนาน (เกิน 14 วัน)');
+    expect(DRAFT_SYSTEM_PROMPT).not.toContain('ห้ามแตะเรื่องเดิม');
   });
   it('buildDraftPrompt lists the active promotions, and the system prompt makes them the only promo source', () => {
     const p = buildDraftPrompt(ctx({ promos: [{ name: 'Hosttail ส่วนลด15%', body: '🐾 คิดถึงนะคะ\n🎁 รับส่วนลดทันที 15% เมื่อช้อปครบ 1,000 บาท' }] }), 'friendly');

@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
+import { customerQuote } from '@/lib/domain/aiQuestions';
 import { buildDraftPrompt, DRAFT_SYSTEM_PROMPT, guardDraft, hasInsights, isDraftTone, threadDays, type DraftContext, type DraftInsights, type DraftResponse } from '@/lib/domain/aiDraft';
 import { AI_MODEL } from '@/lib/domain/aiStatus';
 import { ageMonths, briefCount, productBrief } from '@/lib/domain/productCatalog';
@@ -104,6 +105,13 @@ export async function POST(req: Request) {
     const names = new Set(c.promos.map((p) => p.name));
     c.insights.approved = c.insights.approved.filter((t) => !names.has(t.name));
   }
+  // คำตอบที่เซลล์พิมพ์ไว้ในแท็บ "รอเซลล์ตอบ" (≤ 5 ใน 60 วัน): AI ใช้ตอบลูกค้าได้ · อ่านไม่ได้ = ร่างต่อโดยไม่มีคำตอบ
+  const ansRes = await db.rpc('dsales_ai_draft_answers', { p_lead: body.leadId });
+  c.answers = Array.isArray(ansRes.data)
+    ? (ansRes.data as Array<{ question?: unknown; answer?: unknown; at?: unknown }>)
+      .filter((x): x is { question: string; answer: string; at: string } => typeof x.question === 'string' && typeof x.answer === 'string')
+      .map((x) => ({ question: x.question, answer: x.answer, at: typeof x.at === 'string' ? x.at : '' }))
+    : [];
   c.style = Array.isArray(styleRes.data) ? (styleRes.data as unknown[]).filter((x): x is string => typeof x === 'string') : [];
 
   try {
@@ -124,6 +132,8 @@ export async function POST(req: Request) {
       });
       if (saved.error) return json(STATUS[saved.error.message] ?? 400, saved.error.message);
     }
+    // AI ตอบคำถามของลูกค้าจากข้อมูลไม่ได้ → ส่งเข้าแท็บ "รอเซลล์ตอบ" (บันทึกไม่ได้ = ยังคืนร่างตามปกติ)
+    if (result.need) await db.rpc('dsales_ai_question_put', { p_lead: c.id, p_question: result.need, p_quote: customerQuote(c.chat) || null });
     const out: DraftResponse = {
       result, tone, threadDays: threadDays(c.chat, c.today), replyHour: c.insights?.replyHour ?? null, stock: stockLines(stockSummary),
       used: { chat: c.chat.length, buys: c.buys.length, logs: c.logs.length, cdp: !!c.cdp, rfm: c.rfm?.key ?? null, noOutreach: !!c.rfm?.noOutreach, style: c.style.length, insights: hasInsights(c.insights), catalog: briefCount(c.products), promos: c.promos.length },

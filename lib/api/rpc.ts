@@ -1,3 +1,4 @@
+import type { AiQuestionsJson } from '@/lib/domain/aiQuestions';
 import { AD_POSTS_PAGE, PAGE, type Brand, type ClaimMode, type Role } from '@/lib/constants';
 import { normalizeSearchPhone } from '@/lib/phone';
 import { db } from '@/lib/supabase/client';
@@ -214,3 +215,10 @@ export const getRepeatDue = (scope: BaseScope, brand: Brand | null, asUser?: str
 
 /** ข้อความล่าสุดที่ระบบส่งจริงของลีด (≤ 100 ลีด/ครั้ง): สิ่งที่ AI เสนอ + วันที่ลูกค้าตอบ */
 export const getLeadsLastSent = (leadIds: string[]) => call<Record<string, LastSentJson>>('dsales_leads_last_sent', { p_leads: leadIds });
+
+/* ---------- แท็บ "รอเซลล์ตอบ": คำถามที่ AI ตอบจากข้อมูลไม่ได้ ---------- */
+export const getAiQuestions = (asUser: string | null, status: 'open' | 'answered') =>
+  call<AiQuestionsJson>('dsales_ai_questions_list', { p_as: asUser, p_status: status });
+/** เซลล์พิมพ์คำตอบ (dismiss = true: ไม่ต้องตอบ) */
+export const answerAiQuestion = (id: string, answer: string | null, dismiss = false) =>
+  call<{ id: string; leadId: string }>('dsales_ai_question_answer', { p_id: id, p_answer: answer, p_dismiss: dismiss });

@@ -258,6 +258,27 @@ th.r, td.r { text-align: right; }
 #nl-history .nl-follow-line { margin-bottom: 10px; }
 #nl-history .tl-note { white-space: pre-wrap; }
 .mine-tabs { align-self: flex-start; }
+.lead-tabs { align-self: flex-start; margin-bottom: 12px; }
+.aiq-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.aiq-head .help { margin: 0; flex: 1 1 320px; }
+.aiq-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.aiq-item { padding: 14px 16px; display: grid; gap: 8px; }
+.aiq-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.aiq-top .cust-name { border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; font-weight: 600; color: var(--accent-strong); text-align: left; }
+.aiq-top .cust-name:disabled { color: var(--fg); cursor: default; }
+.aiq-top .muted, .aiq-wait { color: var(--muted); font-size: 12.5px; }
+.aiq-wait { margin-left: auto; }
+.aiq-q b, .aiq-ans b { color: var(--warn); font-weight: 600; }
+.aiq-ans b { color: var(--ok); }
+.aiq-quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--border); background: var(--fill); border-radius: var(--radius); color: var(--fg-2); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+.aiq-answer.textarea { min-height: 64px; }
+.aiq-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) {
+  .aiq-answer { font-size: 16px; }
+  .aiq-actions .btn { min-height: var(--tap); flex: 1 1 auto; }
+  .lead-tabs button, #aiq-status button { min-height: var(--tap); }
+  .aiq-wait { margin-left: 0; flex-basis: 100%; }
+}
 /* urgent count on the "ลูกค้าใหม่" tab (same pill as .nav-badge, urgent colours of .nl-win.urgent) */
 .tab-badge {
   display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 7px; border-radius: var(--radius-pill); vertical-align: 1px;
