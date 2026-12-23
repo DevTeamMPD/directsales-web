@@ -1,4 +1,5 @@
 import type { AiQuestionsJson } from '@/lib/domain/aiQuestions';
+import type { WaitingMap } from '@/lib/domain/leadsWaiting';
 import { AD_POSTS_PAGE, PAGE, type Brand, type ClaimMode, type Role } from '@/lib/constants';
 import { normalizeSearchPhone } from '@/lib/phone';
 import { db } from '@/lib/supabase/client';
@@ -222,3 +223,6 @@ export const getAiQuestions = (asUser: string | null, status: 'open' | 'answered
 /** เซลล์พิมพ์คำตอบ (dismiss = true: ไม่ต้องตอบ) */
 export const answerAiQuestion = (id: string, answer: string | null, dismiss = false) =>
   call<{ id: string; leadId: string }>('dsales_ai_question_answer', { p_id: id, p_answer: answer, p_dismiss: dismiss });
+
+/** ลีดที่ข้อความล่าสุดในห้องแชตเป็นของลูกค้า ยังไม่มีแอดมินตอบ (แท็บ "ลูกค้ารอคำตอบ") */
+export const getLeadsWaiting = (asUser: string | null) => call<WaitingMap>('dsales_leads_waiting', { p_as: asUser });

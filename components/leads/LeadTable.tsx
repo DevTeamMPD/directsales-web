@@ -26,17 +26,18 @@ import { useJst } from './useJst';
 import { useLeadActions, type LeadActions } from './useLeadActions';
 import { sentLines, type LastSent } from '@/lib/domain/lastSent';
 import { useLeadRooms } from './useLeadRooms';
+import { waitingLine, type WaitingMap } from '@/lib/domain/leadsWaiting';
 import { useLeadSent } from './useLeadSent';
 
 /** mode = วิธีจองของแคมเปญที่เลือก (หน้าแคมเปญ); perCamp = มุม "ลูกค้าทุกแคมเปญ" ใช้วิธีจองของแคมเปญของแต่ละลีด;
  *  selectable = คอลัมน์ติ๊กลีดของฉันเพื่อส่งข้อความ (หน้า Direct Sale เท่านั้น);
  *  rfm = คอลัมน์ "กลุ่มลูกค้า" (กลุ่ม RFM + ไม่ซื้อมา N วัน — ค่าเดียวกับหน้าลูกค้าของฉัน, หน้า Direct Sale เท่านั้น)
  *  มือถือ (≤ 760px): 1 ลีด = 1 การ์ด (.cards.lead-cards ใน styles/app.css) — เลขบิล/ร้านค้า (.m-off) ดูใน popup ลูกค้า */
-export interface TableOpts { mode?: ClaimMode; perCamp?: boolean; selectable?: boolean; rfm?: boolean }
+export interface TableOpts { mode?: ClaimMode; perCamp?: boolean; selectable?: boolean; rfm?: boolean; waiting?: WaitingMap }
 
 interface RowCtx {
   reps: Rep[]; campaigns: Campaign[]; meId: string; isAdmin: boolean; today: string; act: LeadActions; openJst: OpenJst;
-  rooms: ReadonlyMap<string, ChatRoom[]>; sent: ReadonlyMap<string, LastSent>; selectable: boolean; showRfm: boolean; toggle: (phone: string) => void;
+  rooms: ReadonlyMap<string, ChatRoom[]>; sent: ReadonlyMap<string, LastSent>; waiting: WaitingMap | undefined; selectable: boolean; showRfm: boolean; toggle: (phone: string) => void;
   rfmConfig: ReadonlyArray<RfmSeg>;
 }
 
@@ -49,6 +50,7 @@ export function LeadTable({ list, opts = {} }: { list: Lead[]; opts?: TableOpts 
   const sent = useLeadSent(list);
   const selectable = !!opts.selectable;
   const showRfm = !!opts.rfm;
+  const waiting = opts.waiting;
   // เก็บแค่เบอร์ — สร้างแถวส่งตอนกดส่งจากลีด/ห้องล่าสุด (ห้องโหลดเสร็จทีหลังก็ได้แบรนด์ถูก)
   const [sel, setSel] = useState<ReadonlySet<string>>(() => new Set());
   const max = useOutreachMax(sel.size > 0);
@@ -69,8 +71,8 @@ export function LeadTable({ list, opts = {} }: { list: Lead[]; opts?: TableOpts 
   const toggle = useCallback((phone: string) => setSel((s) => togglePhone(s, phone)), []);
   // ctx คงที่จนกว่าทีม/แคมเปญ/วันนี้/ห้องเปลี่ยน → พิมพ์ค้นหา/ติ๊กแล้วแถวอื่นไม่ต้องวาดใหม่ (memo; ติ๊กส่งเป็น prop checked แยก)
   const ctx = useMemo<RowCtx>(
-    () => ({ reps, campaigns, meId, isAdmin, today, act, openJst, rooms, sent, selectable, showRfm, toggle, rfmConfig }),
-    [reps, campaigns, meId, isAdmin, today, act, openJst, rooms, sent, selectable, showRfm, toggle, rfmConfig],
+    () => ({ reps, campaigns, meId, isAdmin, today, act, openJst, rooms, sent, waiting, selectable, showRfm, toggle, rfmConfig }),
+    [reps, campaigns, meId, isAdmin, today, act, openJst, rooms, sent, waiting, selectable, showRfm, toggle, rfmConfig],
   );
   const openSend = () => {
     if (!selectionBar(sel.size, max).canSend) return;
@@ -138,6 +140,7 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
   const seller = lastSeller(l, reps);
   const last = lastNoteView(l, reps, fmtDate);
   const info = last.sent ? ctx.sent.get(l.id) : undefined;
+  const wait = ctx.waiting?.[l.id];
   const sl = info ? sentLines(info, today, fmtDate) : null;
   const logType = l.noCall ? 'chat' : 'call';
   const myRooms = rooms.get(l.phone);
@@ -206,6 +209,7 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
             ))}
           </div>
         ) : null}
+        {wait ? <div className="note-wait"><b>{waitingLine(wait, ctx.today)}</b>{wait.text ? <span>“{wait.text}”</span> : null}</div> : null}
         {last.head ? <div className="note-head" title={sl ? last.note : undefined}>{last.head}</div> : null}
         {sl ? (
           <>

@@ -31,4 +31,4 @@ export function customerQuote(chat: ReadonlyArray<{ at: string; who: string; tex
     .map((m) => `${m.at.slice(0, 10)} ${m.text.replace(/\s+/g, ' ').trim()}`).join('\n').slice(0, QUOTE_MAX_CHARS);
 }
 
-export type LeadsTab = 'leads' | 'ask';
+export type LeadsTab = 'leads' | 'wait' | 'ask';
