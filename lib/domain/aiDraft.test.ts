@@ -39,15 +39,15 @@ describe('AI draft message', () => {
       brand: 'bebeplay', chat: [], logs: [], buys: [],
       cdp: { memberSince: null, points: 0, lineFollowed: false, birthMonth: null, pets: [], children: [
         { nickname: 'น้องภู', birth: '2026-08-10', due: false, gender: 'ชาย' }, { nickname: '', birth: '2027-02-01', due: true, gender: null }] },
-    }), 'short');
+    }), 'human');
     expect(p).toContain('- ลูก: น้องภู (ชาย) · อายุ 2 เดือน');
     expect(p).toContain('- ลูก: (ไม่ระบุชื่อ) · กำหนดคลอด 2027-02-01');
     expect(p).toMatch(/ประวัติซื้อ: ไม่มีรายการสินค้า[\s\S]*บันทึกของเซลล์: ไม่มี[\s\S]*แชต: ไม่มีห้องแชตที่ผูกไว้ หรือไม่มีข้อความ/);
-    expect(p).toContain('โทนข้อความ: สั้นที่สุด');
-    const q = buildDraftPrompt(ctx({ cdp: null, rfm: { ...ctx().rfm!, noOutreach: true } }), 'polite');
+    expect(p).toContain('โทนข้อความ: ภาษาคน');
+    const q = buildDraftPrompt(ctx({ cdp: null, rfm: { ...ctx().rfm!, noOutreach: true } }), 'human');
     expect(q).toContain('ข้อมูลสมาชิก: ไม่ได้สมัครสมาชิก');
     expect(q).toContain('แนวทางของกลุ่มลูกค้า: ไม่ควรส่งข้อความหากลุ่มนี้');
-    expect(buildDraftPrompt(ctx({ rfm: null }), 'polite')).not.toContain('การซื้อ:');
+    expect(buildDraftPrompt(ctx({ rfm: null }), 'human')).not.toContain('การซื้อ:');
   });
   it('buildDraftPrompt adds the rep style samples (masked, capped) only when there are some', () => {
     const p = buildDraftPrompt(ctx({ style: [' รับทราบค่าา เดี๋ยวแอดเช็กให้น้า ', 'โอนมาที่ 123-4-56789-0 ได้เลยค่า', '', ...Array.from({ length: 30 }, (_, i) => `ประโยคที่ ${i}`)] }), 'friendly');
@@ -92,7 +92,7 @@ describe('AI draft message', () => {
     expect(p).not.toContain('รายละเอียดของสินค้าที่ลูกค้าคล้ายกันซื้อ');
     expect(buildDraftPrompt(ctx({ products: { owned: [], forAge: [], related: [] } }), 'friendly')).not.toContain('แคตตาล็อกสินค้า (');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ห้ามเสนอสินค้าที่ไม่เหมาะกับวัยของลูกตอนนี้');
-    const q = buildDraftPrompt(ctx({ products: { owned: [], forAge: [], related: [], answers: [{ name: 'bebeplay ชั้นเปลี่ยนผ้าอ้อม พร้อมเครื่องชั่งน้ำหนัก', age: 'แรกเกิดขึ้นไป', desc: '• รองรับน้ำหนักได้ 50 กิโลกรัม\n• ขนาดสินค้า : 76.5 x 54 x 94 cm' }] } }), 'polite');
+    const q = buildDraftPrompt(ctx({ products: { owned: [], forAge: [], related: [], answers: [{ name: 'bebeplay ชั้นเปลี่ยนผ้าอ้อม พร้อมเครื่องชั่งน้ำหนัก', age: 'แรกเกิดขึ้นไป', desc: '• รองรับน้ำหนักได้ 50 กิโลกรัม\n• ขนาดสินค้า : 76.5 x 54 x 94 cm' }] } }), 'human');
     expect(q).toContain('ข้อมูลสินค้าสำหรับตอบคำถาม (รายละเอียดเต็มจากแบรนด์ — ใช้ตอบคำถามของลูกค้าได้ตามตัวอักษร):\n【bebeplay ชั้นเปลี่ยนผ้าอ้อม พร้อมเครื่องชั่งน้ำหนัก】 วัยที่เหมาะ: แรกเกิดขึ้นไป\n• รองรับน้ำหนักได้ 50 กิโลกรัม\n• ขนาดสินค้า : 76.5 x 54 x 94 cm');
     expect(q).not.toContain('แคตตาล็อกสินค้า (');
     expect(DRAFT_SYSTEM_PROMPT).toContain('ตอบในข้อความเลย');
@@ -152,12 +152,13 @@ describe('AI draft message', () => {
   it('usedText / isDraftTone / system prompt carry the promo slot rule', () => {
     expect(usedText({ chat: 12, buys: 3, logs: 0, cdp: true, rfm: 'Loyal', noOutreach: false, style: 14, insights: true, catalog: 3, promos: 1 })).toBe('AI อ่านจาก: แชต 12 ข้อความ · ประวัติซื้อ 3 รายการ · ข้อมูลสมาชิก · กลุ่ม Loyal · รอบซื้อ/สินค้าที่เกี่ยวข้อง · แคตตาล็อกสินค้า 3 รายการ · โปรโมชั่น 1 รายการ · สำนวนเซลล์ 14 ประโยค');
     expect(usedText({ chat: 0, buys: 0, logs: 2, cdp: false, rfm: null, noOutreach: false, style: 0, insights: false, catalog: 0, promos: 0 })).toBe('AI อ่านจาก: ไม่มีแชต · ไม่มีประวัติซื้อ · บันทึก 2 รายการ');
-    expect(isDraftTone('short')).toBe(true);
+    expect(isDraftTone('human')).toBe(true);
+    expect(isDraftTone('short')).toBe(false);
     expect(isDraftTone('rude')).toBe(false);
     expect(DRAFT_SYSTEM_PROMPT).toContain(PROMO_SLOT);
     expect(DRAFT_SYSTEM_PROMPT).toContain('น้ำเสียงน่ารักแบบข้อความของร้าน');
     expect(DRAFT_SYSTEM_PROMPT).not.toContain('ไม่ใช้อีโมจิ ');
     expect(buildDraftPrompt(ctx(), 'friendly')).toContain('ใช้อีโมจิ 3–5 ตัว');
-    expect(buildDraftPrompt(ctx(), 'polite')).toContain('ใช้อีโมจิ 1–2 ตัว');
+    expect(buildDraftPrompt(ctx(), 'human')).toContain('ใช้อีโมจิ 0–2 ตัว');
   });
 });

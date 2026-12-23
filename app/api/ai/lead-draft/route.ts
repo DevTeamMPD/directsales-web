@@ -10,7 +10,7 @@ import { stockIndexFor } from '@/lib/server/stockCache';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * POST /api/ai/lead-draft  { leadId: string, tone?: 'friendly' | 'polite' | 'short' }
+ * POST /api/ai/lead-draft  { leadId: string, tone?: 'friendly' | 'human' }
  * เซลล์ = ลีดของตัวเอง, หัวหน้า = ทุกลีด (ตรวจใน dsales_ai_draft_context พร้อมเพดานต่อวัน)
  * อ่านแชต/บันทึก/ประวัติซื้อ/กลุ่ม RFM/ข้อมูลสมาชิก CDP + ตัวอย่างสำนวนของเซลล์ (dsales_ai_draft_style) + ข้อมูลเชิงขาย (dsales_ai_draft_insights) + แคตตาล็อกสินค้า + สต็อก (dsales_ai_stock) → Claude Haiku 5.5 → สรุป + ร่างข้อความ 1 ข้อความ
  * ไม่ส่งข้อความและไม่เปลี่ยนลีด — บันทึกเฉพาะประวัติร่าง (dsales_ai_draft_save) เมื่อ AI ร่างให้
