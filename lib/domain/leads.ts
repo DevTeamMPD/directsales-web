@@ -170,3 +170,17 @@ export function leadRfm(l: Pick<Lead, 'rfm' | 'dormantDays' | 'purchases'>, toda
 }
 
 export const releaseTagShown = (r: ReturnType<typeof releaseInfo>): boolean => !!r && r.days <= DS_WARN_DAYS;
+
+/** result ที่ worker บันทึกเมื่อส่งข้อความสำเร็จ (dsales_worker_report) — note ของแถวนั้นคือเนื้อข้อความที่ส่ง */
+export const WORKER_SENT_RESULT = 'ส่งข้อความผ่าน worker';
+/**
+ * ช่อง "บันทึกล่าสุด" ของตารางลีด: ข้อความที่ระบบส่งให้ (worker) ไม่แสดงทั้งก้อน — แสดงหัว "ส่งข้อความแล้ว · วันที่ · ผู้ส่ง"
+ * แล้วตามด้วยเนื้อข้อความแบบย่อ (sent = true ให้ CSS ตัดเหลือ 2 บรรทัด) · บันทึกที่เซลล์พิมพ์เองคงเดิมทุกตัวอักษร
+ */
+export function lastNoteView(l: Pick<Lead, 'interactions'>, reps: RepNames, fmt: (d: string) => string): { head: string | null; note: string; sent: boolean } {
+  const i = l.interactions[l.interactions.length - 1];
+  if (!i) return { head: null, note: '', sent: false };
+  if (i.result !== WORKER_SENT_RESULT) return { head: null, note: i.note, sent: false };
+  const who = repName(reps, i.rep);
+  return { head: ['ส่งข้อความแล้ว', fmt(i.date), who].filter(Boolean).join(' · '), note: i.note, sent: true };
+}

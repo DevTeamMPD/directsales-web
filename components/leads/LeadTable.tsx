@@ -11,7 +11,7 @@ import { AiTag, DueTag, ReleaseTag, StatusBadge } from '@/components/ui/StatusBa
 import type { Campaign, ChatRoom, ClaimMode, Lead, Rep } from '@/lib/api/types';
 import { copyNameOf } from '@/lib/domain/baseFilters';
 import { pageBrand } from '@/lib/domain/brand';
-import { bills, lastSeller, leadRfm, repName, total } from '@/lib/domain/leads';
+import { bills, lastSeller, leadRfm, repName, total, lastNoteView } from '@/lib/domain/leads';
 import { dormantText } from '@/lib/domain/pool';
 import { rfmRule, type RfmSeg, rfmSlug } from '@/lib/domain/rfm';
 import { canUnclaimAs } from '@/lib/domain/viewAs';
@@ -133,7 +133,7 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
   const { reps, campaigns, meId, isAdmin, today, act, openJst, rooms, selectable, showRfm, toggle, rfmConfig } = ctx;
   const owner = repName(reps, l.owner);
   const seller = lastSeller(l, reps);
-  const lastNote = l.interactions[l.interactions.length - 1]?.note;
+  const last = lastNoteView(l, reps, fmtDate);
   const logType = l.noCall ? 'chat' : 'call';
   const myRooms = rooms.get(l.phone);
   return (
@@ -201,7 +201,8 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
             ))}
           </div>
         ) : null}
-        <div>{lastNote || '—'}</div>
+        {last.head ? <div className="note-head">{last.head}</div> : null}
+        <div className={last.sent ? 'note-sent' : 'note-text'} title={last.sent ? last.note : undefined}>{last.note || '—'}</div>
       </td>
       <td className="c-act">
         <div className="actions">

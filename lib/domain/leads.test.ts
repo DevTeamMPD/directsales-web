@@ -4,7 +4,7 @@ import { fixturePayload } from '@/lib/fixtures/load';
 import type { Period } from '@/lib/state/reducer';
 import {
   bills, canUnclaim, canUnclaimAny, releaseInfo, releaseTagShown, chipLabel, CHIP_DOT, claimBlock, contactedIn, dueInfo, filtered, isDnc, lastSeller, leadFilterCount, leadRfm, mineOrAll,
-  periodOk, releasedByMe, statusCounts, STATUS_CHIPS, total, visible, wonIn, type LeadFilter,
+  periodOk, releasedByMe, statusCounts, STATUS_CHIPS, total, visible, wonIn, type LeadFilter, lastNoteView, WORKER_SENT_RESULT,
 } from './leads';
 
 const F = fixturePayload();
@@ -222,5 +222,20 @@ describe('filtered by CDP membership (P3)', () => {
     expect(ids(filtered(two, f({ sort: 'none' })))).toEqual(['A', 'B', 'C']);
     expect(ids(filtered(two, f({ sort: 'none', cdp: 'cdp' })))).toEqual(['A']);
     expect(ids(filtered(two, f({ sort: 'none', cdp: 'non' })))).toEqual(['B', 'C']);
+  });
+});
+
+describe('lastNoteView', () => {
+  const reps = [{ id: 'r1', name: 'kanittha.c' }];
+  const fmt = (d: string) => `<${d}>`;
+  it('keeps a rep note as it is', () => {
+    const l = { interactions: [{ id: '1', type: 'call' as const, date: '2026-12-20', rep: 'r1', result: 'รอติดต่อ', note: 'โทรแล้วไม่รับ' }] };
+    expect(lastNoteView(l, reps, fmt)).toEqual({ head: null, note: 'โทรแล้วไม่รับ', sent: false });
+    expect(lastNoteView({ interactions: [] }, reps, fmt)).toEqual({ head: null, note: '', sent: false });
+  });
+  it('puts a short header on a message the worker sent', () => {
+    const l = { interactions: [{ id: '2', type: 'chat' as const, date: '2026-12-22', rep: 'r1', result: WORKER_SENT_RESULT, note: 'สวัสดีค่ะคุณแม่ …ยาวมาก' }] };
+    expect(lastNoteView(l, reps, fmt)).toEqual({ head: 'ส่งข้อความแล้ว · <2026-12-22> · kanittha.c', note: 'สวัสดีค่ะคุณแม่ …ยาวมาก', sent: true });
+    expect(lastNoteView({ interactions: [{ ...l.interactions[0], rep: null }] }, reps, fmt).head).toBe('ส่งข้อความแล้ว · <2026-12-22>');
   });
 });
