@@ -13,7 +13,7 @@ import { copyNameOf } from '@/lib/domain/baseFilters';
 import { pageBrand } from '@/lib/domain/brand';
 import { bills, lastSeller, leadRfm, repName, total } from '@/lib/domain/leads';
 import { dormantText } from '@/lib/domain/pool';
-import { rfmRule, type RfmSeg } from '@/lib/domain/rfm';
+import { rfmRule, type RfmSeg, rfmSlug } from '@/lib/domain/rfm';
 import { canUnclaimAs } from '@/lib/domain/viewAs';
 import {
   defaultOutreachBrand, leadSelectable, leadSelRow, phoneCheckState, pruneSelection, selectionBar, setPhones, togglePhone,
@@ -226,7 +226,7 @@ function RfmCell({ l, today, config }: { l: Lead; today: string; config: Readonl
   const r = leadRfm(l, today);
   return (
     <td className="rfm-col">
-      {r.segment ? <span className="tag" title={rfmRule(r.segment, config)}>{r.segment}</span> : <span className="sub">—</span>}
+      {r.segment ? <span className="seg-tag" title={rfmRule(r.segment, config)}><i className={`rfm-dot rfm-seg-${rfmSlug(r.segment)}`} aria-hidden="true" />{r.segment}</span> : <span className="sub">—</span>}
       {r.dormantDays != null ? <div className="sub">{dormantText(r.dormantDays)}</div> : null}
     </td>
   );

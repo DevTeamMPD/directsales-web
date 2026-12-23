@@ -7,6 +7,7 @@ import { PickFromBucketModal } from '@/components/modals/PickFromBucketModal';
 import { inBrand } from '@/lib/domain/brand';
 import { filtered, mineOrAll } from '@/lib/domain/leads';
 import { useActions, useAppState } from '@/lib/state/AppProvider';
+import { LeadSummaryBar } from './LeadSummaryBar';
 import { LeadTable } from './LeadTable';
 import { LeadToolbar } from './LeadToolbar';
 import { PeriodCard } from './PeriodCard';
@@ -35,6 +36,7 @@ export function LeadsPage() {
           <span className="lbl-long">+ เพิ่มลูกค้าจากถังลูกค้าทั้งหมด</span><span className="lbl-short">+ จากถัง</span>
         </button>
       </TopbarActions>
+      <LeadSummaryBar leads={base} today={today} />
       <LeadToolbar base={base} withCampSelect period={<PeriodCard />} shown={list.length} />
       <LeadTable list={list} opts={{ selectable: true, rfm: true }} />
     </>
