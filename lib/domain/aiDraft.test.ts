@@ -159,6 +159,6 @@ describe('AI draft message', () => {
     expect(DRAFT_SYSTEM_PROMPT).toContain('น้ำเสียงน่ารักแบบข้อความของร้าน');
     expect(DRAFT_SYSTEM_PROMPT).not.toContain('ไม่ใช้อีโมจิ ');
     expect(buildDraftPrompt(ctx(), 'friendly')).toContain('ใช้อีโมจิ 3–5 ตัว');
-    expect(buildDraftPrompt(ctx(), 'human')).toContain('ใช้อีโมจิ 0–2 ตัว');
+    expect(buildDraftPrompt(ctx(), 'human')).toContain('ใช้อีโมจิ 0–1 ตัว');
   });
 });
