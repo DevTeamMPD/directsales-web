@@ -70,7 +70,7 @@ export function AiDraftBatchModal({ leads, onSent }: { leads: ReadonlyArray<Pick
       if (!picked.length) return;
       setSending(true);
       try {
-        const res = await sendAiDrafts(picked.map((p) => ({ lead: p.id, text: p.text.trim() })), forUser);
+        const res = await sendAiDrafts(picked.map((p) => ({ lead: p.id, text: p.text.trim(), ...(p.res?.result.offer ? { offer: p.res.result.offer } : {}), ...(p.res?.result.promo ? { promo: p.res.result.promo } : {}) })), forUser);
         setItems((l) => applySendResult(l, picked.map((p) => p.id), res));
         toast(sendToast(res));
         if (res.queued) onSent?.();

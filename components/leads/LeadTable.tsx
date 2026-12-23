@@ -24,7 +24,9 @@ import { useActions, useAppState } from '@/lib/state/AppProvider';
 import { RoomIcons } from './RoomIcons';
 import { useJst } from './useJst';
 import { useLeadActions, type LeadActions } from './useLeadActions';
+import { sentLines, type LastSent } from '@/lib/domain/lastSent';
 import { useLeadRooms } from './useLeadRooms';
+import { useLeadSent } from './useLeadSent';
 
 /** mode = วิธีจองของแคมเปญที่เลือก (หน้าแคมเปญ); perCamp = มุม "ลูกค้าทุกแคมเปญ" ใช้วิธีจองของแคมเปญของแต่ละลีด;
  *  selectable = คอลัมน์ติ๊กลีดของฉันเพื่อส่งข้อความ (หน้า Direct Sale เท่านั้น);
@@ -34,7 +36,7 @@ export interface TableOpts { mode?: ClaimMode; perCamp?: boolean; selectable?: b
 
 interface RowCtx {
   reps: Rep[]; campaigns: Campaign[]; meId: string; isAdmin: boolean; today: string; act: LeadActions; openJst: OpenJst;
-  rooms: ReadonlyMap<string, ChatRoom[]>; selectable: boolean; showRfm: boolean; toggle: (phone: string) => void;
+  rooms: ReadonlyMap<string, ChatRoom[]>; sent: ReadonlyMap<string, LastSent>; selectable: boolean; showRfm: boolean; toggle: (phone: string) => void;
   rfmConfig: ReadonlyArray<RfmSeg>;
 }
 
@@ -44,6 +46,7 @@ export function LeadTable({ list, opts = {} }: { list: Lead[]; opts?: TableOpts 
   const act = useLeadActions();
   const openJst = useJst();
   const rooms = useLeadRooms(list);
+  const sent = useLeadSent(list);
   const selectable = !!opts.selectable;
   const showRfm = !!opts.rfm;
   // เก็บแค่เบอร์ — สร้างแถวส่งตอนกดส่งจากลีด/ห้องล่าสุด (ห้องโหลดเสร็จทีหลังก็ได้แบรนด์ถูก)
@@ -66,8 +69,8 @@ export function LeadTable({ list, opts = {} }: { list: Lead[]; opts?: TableOpts 
   const toggle = useCallback((phone: string) => setSel((s) => togglePhone(s, phone)), []);
   // ctx คงที่จนกว่าทีม/แคมเปญ/วันนี้/ห้องเปลี่ยน → พิมพ์ค้นหา/ติ๊กแล้วแถวอื่นไม่ต้องวาดใหม่ (memo; ติ๊กส่งเป็น prop checked แยก)
   const ctx = useMemo<RowCtx>(
-    () => ({ reps, campaigns, meId, isAdmin, today, act, openJst, rooms, selectable, showRfm, toggle, rfmConfig }),
-    [reps, campaigns, meId, isAdmin, today, act, openJst, rooms, selectable, showRfm, toggle, rfmConfig],
+    () => ({ reps, campaigns, meId, isAdmin, today, act, openJst, rooms, sent, selectable, showRfm, toggle, rfmConfig }),
+    [reps, campaigns, meId, isAdmin, today, act, openJst, rooms, sent, selectable, showRfm, toggle, rfmConfig],
   );
   const openSend = () => {
     if (!selectionBar(sel.size, max).canSend) return;
@@ -134,6 +137,8 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
   const owner = repName(reps, l.owner);
   const seller = lastSeller(l, reps);
   const last = lastNoteView(l, reps, fmtDate);
+  const info = last.sent ? ctx.sent.get(l.id) : undefined;
+  const sl = info ? sentLines(info, today, fmtDate) : null;
   const logType = l.noCall ? 'chat' : 'call';
   const myRooms = rooms.get(l.phone);
   return (
@@ -201,8 +206,15 @@ const LeadRow = memo(function LeadRow({ l, mode, ctx, checked }: { l: Lead; mode
             ))}
           </div>
         ) : null}
-        {last.head ? <div className="note-head">{last.head}</div> : null}
-        <div className={last.sent ? 'note-sent' : 'note-text'} title={last.sent ? last.note : undefined}>{last.note || '—'}</div>
+        {last.head ? <div className="note-head" title={sl ? last.note : undefined}>{last.head}</div> : null}
+        {sl ? (
+          <>
+            {sl.offer ? <div className="note-offer">{sl.ai ? <span className="tag ai-tag">AI</span> : null}{sl.offer}</div> : null}
+            <div className={`note-reply ${sl.reply.tone}`}>{sl.reply.text}</div>
+          </>
+        ) : (
+          <div className={last.sent ? 'note-sent' : 'note-text'} title={last.sent ? last.note : undefined}>{last.note || '—'}</div>
+        )}
       </td>
       <td className="c-act">
         <div className="actions">

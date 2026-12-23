@@ -3,6 +3,7 @@ import { normalizeSearchPhone } from '@/lib/phone';
 import { db } from '@/lib/supabase/client';
 import { RpcError } from './errors';
 import { rowsTotal } from './map';
+import type { LastSentJson } from '@/lib/domain/lastSent';
 import type { RepeatInfoJson } from '@/lib/domain/repeat';
 import type {
   ProductRow,
@@ -200,7 +201,7 @@ export const saveProductSegment = (x: { id: string | null; category: string; mod
   });
 
 /** AI ร่างหลายคน: ส่งข้อความที่เซลล์ตรวจแล้วเข้าคิว JST worker (ข้อความรายคน) · forUser = หัวหน้าส่งในนามเซลล์ */
-export const sendAiDrafts = (items: Array<{ lead: string; text: string }>, forUser?: string | null) =>
+export const sendAiDrafts = (items: Array<{ lead: string; text: string; offer?: string; promo?: string }>, forUser?: string | null) =>
   call<{ batches: string[]; queued: number; skipped: Array<{ lead: string; reason: string }> }>('dsales_ai_draft_send', {
     p_items: items, ...(forUser ? { p_for: forUser } : {}),
   });
@@ -210,3 +211,6 @@ export const getRepeatDue = (scope: BaseScope, brand: Brand | null, asUser?: str
   call<{ counts: Partial<Record<'total' | 'over' | 'today' | 'soon', number | string>>; rows: Array<PoolRowJson & { repeat: RepeatInfoJson }> }>('dsales_repeat_due', {
     p_scope: scope, p_brand: brand || null, p_limit: limit, ...(asUser ? { p_as: asUser } : {}),
   });
+
+/** ข้อความล่าสุดที่ระบบส่งจริงของลีด (≤ 100 ลีด/ครั้ง): สิ่งที่ AI เสนอ + วันที่ลูกค้าตอบ */
+export const getLeadsLastSent = (leadIds: string[]) => call<Record<string, LastSentJson>>('dsales_leads_last_sent', { p_leads: leadIds });
